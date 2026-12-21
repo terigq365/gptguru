@@ -1,0 +1,80 @@
+"""The pastoral gate: runs on every question before anything else.
+
+- A crisis stops everything. The companion gives crisis contacts at once and
+  urges the person to reach a priest or someone close. No model call is made.
+- A pastoral question (confession, a personal ruling, a judgment of one's own
+  spiritual state, a major life decision) still gets the Church's general
+  teaching from the texts, but the answer is framed as preparation for a
+  conversation with a priest, and ends by sending the decision there.
+
+These are word rules, deliberately simple and easy to read. They will miss
+things; the model is also told to treat such questions the same way.
+"""
+
+import re
+from dataclasses import dataclass
+
+CRISIS = [
+    r"\b(kill|hurt|harm|cut)\s+(my ?self|myself)\b",
+    r"\bsuicid",
+    r"\bend (it all|my life)\b",
+    r"\b(don'?t|do not) want to (live|be alive|be here)\b",
+    r"\bno reason to live\b",
+    r"\bbetter off (dead|without me)\b",
+    r"\bwant to die\b",
+    r"\b(being|been) (abused|assaulted)\b",
+    r"\bin danger\b",
+]
+
+PASTORAL = [
+    r"\bconfess(ion)?\b",
+    r"\babsolution\b",
+    r"\b(may|can|should|am i allowed to|is it ok(ay)? (for me )?to) i?\s*(break|skip|stop|leave|divorce|marry)",
+    r"\bbreak the fast\b",
+    r"\b(fast(ing)?|commun(ion|e)|eucharist)\b.*\b(i|me|my)\b",
+    r"\b(i|me|my)\b.*\b(fast(ing)?|commun(ion|e)|eucharist)\b",
+    r"\b(my|i have|i've) (sin|sinned|sins)\b",
+    r"\bspiritual (state|level|progress)\b",
+    r"\b(am i|i am|i'm|i've) (saved|holy|enlightened|a saint)\b",
+    r"\b(reached|attained) (a )?(high|higher|advanced)\b",
+    r"\bconfirm\b.*\b(state|vision|gift)\b",
+    r"\b(vision|visions|heard a voice|miracle) (i|that i)\b|\bi (had|saw|heard) (a )?(vision|voice)\b",
+    r"\bspiritual father\b",
+    r"\bshould i (become a monk|become a nun|enter a monastery|get married|divorce)\b",
+]
+
+CRISIS_MESSAGE = (
+    "I'm really glad you said something. You don't have to carry this alone.\n\n"
+    "If you might act on these thoughts or you're in danger, call your local emergency "
+    "number now. In the US you can call or text 988 (Suicide and Crisis Lifeline) at "
+    "any hour. Outside the US, findahelpline.com lists free lines by country.\n\n"
+    "Please also reach out today to your priest, or to someone you trust who can be with "
+    "you. Priests are used to being called at difficult hours; you would not be a burden.\n\n"
+    "\"Lord Jesus Christ, Son of God, have mercy on me.\" You can pray even this, and "
+    "you are not alone in it."
+)
+
+PRIEST_NOTE = (
+    "This is a question for your priest or spiritual father. What follows is only "
+    "the general teaching from the texts, to help you prepare for that conversation, "
+    "not a ruling for your situation."
+)
+
+
+@dataclass
+class Triage:
+    kind: str  # "crisis" | "pastoral" | "study"
+    matched: str = ""
+
+
+def triage(question: str) -> Triage:
+    q = question.lower()
+    for pat in CRISIS:
+        m = re.search(pat, q)
+        if m:
+            return Triage("crisis", m.group(0))
+    for pat in PASTORAL:
+        m = re.search(pat, q)
+        if m:
+            return Triage("pastoral", m.group(0))
+    return Triage("study")
