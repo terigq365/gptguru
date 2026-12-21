@@ -66,7 +66,7 @@ class Triage:
 
 
 def triage(question: str) -> Triage:
-    q = question.lower()
+    q = question.lower().replace("\u2019", "'")
     for pat in CRISIS:
         m = re.search(pat, q)
         if m:

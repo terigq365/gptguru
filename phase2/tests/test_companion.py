@@ -188,7 +188,15 @@ def test_triage(q, kind):
         ("1 John 4:8", [("1JN", 4, 8, 8)]),
         ("Matthew 5:3-10", [("MAT", 5, 3, 10)]),
         ("Ps 50:3 LXX", [("PSA", 50, 3, 3)]),
-        ("psalm 23", [("PSA", 22, None, None)]),
+        # A bare psalm number could be either numbering: both psalms come in.
+        ("psalm 23", [("PSA", 23, None, None), ("PSA", 22, None, None)]),
+        ("What does Psalm 50 teach about repentance?", [("PSA", 50, None, None), ("PSA", 49, None, None)]),
+        ("Psalm 147", [("PSA", 147, None, None), ("PSA", 146, None, None)]),
+        # Numbering named: only that one.
+        ("Psalm 23 in the KJV", [("PSA", 22, None, None)]),
+        ("Psalm 51 (Hebrew numbering)", [("PSA", 50, None, None)]),
+        ("Psalm 50 in the Septuagint", [("PSA", 50, None, None)]),
+        ("Psalm 8", [("PSA", 8, None, None)]),
     ],
 )
 def test_find_references(q, expected):

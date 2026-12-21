@@ -60,7 +60,7 @@ class Index:
                 tf = self.docs[i][w]
                 norm = tf + self.k1 * (1 - self.b + self.b * self.lens[i] / self.avg)
                 scores[i] += idf * tf * (self.k1 + 1) / norm
-        best = sorted(scores, key=scores.get, reverse=True)[:k]
+        best = sorted(scores, key=lambda i: (-scores[i], i))[:k]  # ties: library order
         return [self.passages[i] for i in best]
 
     def chapter(self, book: str, chapter: int) -> list:
@@ -78,6 +78,10 @@ _REF = re.compile(
 )
 
 
+_LXX_NAMED = re.compile(r"\bLXX\b|septuagint|\bgreek\b|\borthodox numbering", re.I)
+_HEBREW_NAMED = re.compile(r"\bhebrew\b|masoretic|\b(KJV|NIV|ESV|NRSV|NKJV|RSV)\b|english (numbering|bibles?)", re.I)
+
+
 def find_references(question: str) -> list:
     """References named in a question, as (book, chapter, first, last, note)."""
     out = []
@@ -88,16 +92,31 @@ def find_references(question: str) -> list:
         chap = int(m.group(2))
         first = int(m.group(3)) if m.group(3) else None
         last = int(m.group(4)) if m.group(4) else first
-        if code == "PSA" and 1 <= chap <= 150 and not re.search(r"\bLXX\b|septuagint", question, re.I):
+        if code == "PSA" and 1 <= chap <= 150 and not _LXX_NAMED.search(question):
             lxx = hebrew_to_lxx_psalm(chap)
             if lxx != [chap]:
-                note = (
-                    f"Psalm {chap} in Hebrew/English numbering is Psalm "
-                    f"{' and '.join(map(str, lxx))} in the Septuagint. Verse numbers may also "
-                    f"differ by one, because the Septuagint counts the psalm's title as verse 1."
-                )
+                mapped = " and ".join(map(str, lxx))
+                if _HEBREW_NAMED.search(question):
+                    note = (
+                        f"Psalm {chap} in Hebrew/English numbering is Psalm {mapped} in the "
+                        f"Septuagint. Verse numbers may also differ by one, because the "
+                        f"Septuagint counts the psalm's title as verse 1."
+                    )
+                else:
+                    # The question does not say which numbering it uses. The Orthodox
+                    # Church numbers the Psalms as the Septuagint does, most English
+                    # Bibles as the Hebrew does: bring in both and say so.
+                    note = (
+                        f"Psalm {chap} could mean two different psalms. In the Septuagint "
+                        f"numbering the Orthodox Church uses, it is Psalm {chap}. In the "
+                        f"Hebrew numbering of most English Bibles, it is Psalm {mapped} in the "
+                        f"Septuagint. Verse numbers may also differ by one, because the "
+                        f"Septuagint counts the psalm's title as verse 1."
+                    )
+                    out.append(("PSA", chap, first, last, note))
                 for c in lxx:
-                    out.append(("PSA", c, None, None, note))
+                    if not any(r[0] == "PSA" and r[1] == c and r[4] == note for r in out):
+                        out.append(("PSA", c, None, None, note))
                 continue
         out.append((code, chap, first, last, None))
     return out
@@ -112,6 +131,6 @@ def lookup(index: Index, question: str):
             sel = [p for p in verses if p.verse.isdigit() and first <= int(p.verse) <= (last or first)]
             verses = sel or verses[:3]  # verse not found: show the chapter's start
         passages.extend(verses[:40])
-        if note:
+        if note and note not in notes:
             notes.append(note)
     return passages, notes

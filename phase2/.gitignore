@@ -3,3 +3,4 @@ __pycache__/
 .pytest_cache/
 redteam/results/
 .venv/
+web/library.json

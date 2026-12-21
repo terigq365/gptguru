@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orthodox study companion</title>
+<meta name="claude:search" content="A chat companion for studying Holy Scripture as the Eastern Orthodox Church reads it. Ask a question and get an answer drawn only from the Septuagint and the New Testament, with every quotation checked word for word against the text, or look verses up directly. White pages with red rubrics, like a liturgical book; questions can be spoken and answers read aloud. A Bible study chatbot that sends pastoral questions to a priest.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6efe2,#0f1420);--ink:light-dark(#231a12,#efe6d6);--soft:light-dark(#5c4f40,#b9ae9c);--red:light-dark(#a3301c,#ef7a5f);--redfield:light-dark(#9a2c1a,#4f170e);--line:light-dark(#e0d2ba,#283147);--card:light-dark(#fbf7ef,#161c2b);--gold:light-dark(#7a5a14,#d9b25c);--leaf:#e2bd62;--lapis:light-dark(#1f4e8c,#93b5e8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "Source Sans 3",system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+button,input,textarea{font:inherit;color:inherit}
+header{background:var(--redfield);color:#fff;padding:18px max(4vw,16px) 0;border-bottom:3px solid var(--leaf)}
+.top{display:flex;gap:16px;align-items:center;max-width:960px;margin:0 auto}
+.top svg{flex:none;width:44px;height:58px}
+h1{font:600 clamp(28px,4.4vw,40px)/1.05 "EB Garamond",Georgia,serif;margin:0}
+.lede{margin:4px 0 0;font-size:15px;opacity:.92;max-width:62ch}
+#install{margin-left:auto;flex:none;background:transparent;border:1px solid #ffffffaa;color:#fff;border-radius:22px;padding:8px 14px;min-height:44px;cursor:pointer}
+nav{display:flex;gap:4px;max-width:960px;margin:14px auto 0}
+nav button{background:transparent;border:0;color:#fff;opacity:.8;padding:10px 16px;min-height:44px;cursor:pointer;border-radius:10px 10px 0 0;font-weight:600}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1}
+main{flex:1;overflow:auto;padding:0 max(4vw,16px)}
+.wrap{max-width:960px;margin:0 auto;padding:24px 0}
+.view[hidden]{display:none}
+#status{font-size:14px;color:var(--soft);margin:0 0 12px}#status:empty{display:none}
+.turn{margin:0 0 26px}
+.q{font:600 21px/1.3 "EB Garamond",Georgia,serif;margin:0 0 10px}
+.q::before{content:"";display:inline-block;width:9px;height:9px;background:var(--gold);transform:rotate(45deg);margin:0 10px 3px 0}
+.a{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.a p{margin:0 0 10px;max-width:70ch}
+.a .mk{color:var(--red);font-weight:600;font-size:13px;vertical-align:super;line-height:0}
+.a .gone{color:var(--soft);font-size:13px;border:1px dashed var(--line);border-radius:6px;padding:0 5px;white-space:nowrap}
+.note{border-left:3px solid var(--red);padding:2px 0 2px 12px;margin:0 0 12px;color:var(--soft);font-size:15px}
+.note strong{color:var(--red);font-weight:600}
+.srcs{list-style:none;margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--line);display:grid;gap:10px}
+.srcs li{display:grid;grid-template-columns:2.2em minmax(0,1fr);gap:4px}
+.srcs .n{color:var(--red);font-weight:600}
+.verse{font:400 18px/1.45 "EB Garamond",Georgia,serif}
+.ref{display:block;color:var(--lapis);font-size:14px;font-weight:600}
+.meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;font-size:14px;color:var(--soft)}
+.chip{border:1px solid var(--line);border-radius:20px;padding:3px 10px;font-size:13px}
+.chip.ok{border-color:var(--gold);color:var(--gold)}
+.small{background:transparent;border:1px solid var(--line);border-radius:20px;padding:6px 12px;min-height:36px;cursor:pointer;font-size:14px}
+.small:hover{border-color:var(--red)}
+.thinking{color:var(--soft);font-style:italic}
+.crisis{border-color:var(--red)}
+.crisis p{white-space:pre-line}
+.empty h2{font:600 26px/1.15 "EB Garamond",Georgia,serif;margin:4px 0 6px}
+.empty p{color:var(--soft);margin:0 0 16px;max-width:62ch}
+.starts{display:flex;flex-wrap:wrap;gap:10px}
+.starts button{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;text-align:left;cursor:pointer;min-height:44px;max-width:100%}
+.starts button:hover{border-color:var(--red)}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px;margin-top:28px}
+.how div{border-top:3px solid var(--gold);padding-top:8px;font-size:15px}
+.how b{display:block;font:600 18px/1.2 "EB Garamond",Georgia,serif;margin-bottom:2px}
+footer.bar{border-top:1px solid var(--line);background:var(--bg);padding:12px max(4vw,16px) max(12px,env(safe-area-inset-bottom,0px))}
+form{display:flex;gap:8px;max-width:960px;margin:0 auto;align-items:flex-end}
+textarea,input[type=search]{flex:1;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:11px 14px;font-size:16px;resize:none;min-height:46px;max-height:160px}
+textarea:focus,input:focus,button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.icon{flex:none;width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:var(--card);cursor:pointer;display:grid;place-items:center}
+.icon[aria-pressed=true]{background:var(--red);color:#fff;border-color:var(--red)}
+.go{flex:none;min-height:46px;border:0;border-radius:23px;background:var(--red);color:#fff;font-weight:600;padding:0 20px;cursor:pointer}
+.go:disabled{opacity:.5;cursor:default}
+.hint{max-width:960px;margin:6px auto 0;font-size:13px;color:var(--soft)}
+#results{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:14px}
+#results li{border-bottom:1px solid var(--line);padding-bottom:12px}
+details{margin-top:34px;border-top:1px solid var(--line);padding-top:12px;font-size:15px;color:var(--soft)}
+details summary{cursor:pointer;color:var(--ink);font-weight:600;min-height:32px}
+details p{max-width:70ch}
+@media(prefers-reduced-motion:no-preference){.thinking{animation:breathe 1.6s ease-in-out infinite}@keyframes breathe{50%{opacity:.45}}}
+@media(max-width:600px){.lede{display:none}header{padding-top:14px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <svg viewBox="0 0 44 58" aria-hidden="true"><g style="fill:var(--leaf)"><rect x="19" y="2" width="6" height="54" rx="1"/><rect x="12" y="10" width="20" height="5" rx="1"/><rect x="4" y="20" width="36" height="6" rx="1"/><rect x="10" y="40" width="24" height="5" rx="1" transform="rotate(18 22 42.5)"/></g></svg>
+    <div>
+      <h1>Orthodox study companion</h1>
+      <p class="lede">Answers only from the Septuagint and the New Testament, every quotation checked word for word. For guidance in your own life, your priest.</p>
+    </div>
+    <button id="install" hidden>Install as app</button>
+  </div>
+  <nav role="tablist">
+    <button role="tab" id="tab-ask" aria-selected="true" aria-controls="ask">Ask</button>
+    <button role="tab" id="tab-look" aria-selected="false" aria-controls="look">Look up</button>
+  </nav>
+</header>
+
+<main id="main">
+  <div class="wrap">
+    <p id="status">Loading the library…</p>
+
+    <section id="ask" class="view">
+      <div id="chat"></div>
+      <div id="empty" class="empty">
+        <h2>Ask about the Scriptures</h2>
+        <p>Answers come only from the library: Brenton’s Septuagint (1851) and the King James New Testament. A quotation that doesn’t match the text word for word is removed before you see it.</p>
+        <div class="starts" id="starts"></div>
+        <div class="how">
+          <div><b>The Church’s canon</b>The Septuagint, with its Psalm numbering and the anagignoskomena, and the 27 books of the New Testament.</div>
+          <div><b>Quotes checked in code</b>Not by the model. Capitals and punctuation may differ; words may not.</div>
+          <div><b>Pastoral questions</b>Questions about your own confession, fasting or spiritual state get the general teaching and are sent to your priest.</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="look" class="view" hidden>
+      <p class="hint" style="margin:0">Type words or a reference, such as “Psalm 50:3” or “John 1:1-5”. Results appear instantly, with no AI involved.</p>
+      <ul id="results"></ul>
+    </section>
+
+    <details>
+      <summary>Sources, and what this can and can’t do</summary>
+      <p><strong>Texts.</strong> Old Testament: Brenton, <em>The Septuagint Version of the Old Testament</em> (1851); in this edition most of the anagignoskomena are printed in the King James Apocrypha translation. New Testament: King James Version. Both public domain, from eBible.org. 36,572 verses.</p>
+      <p><strong>Guaranteed.</strong> Every quotation shown matches the library word for word, at the reference given.</p>
+      <p><strong>Not guaranteed.</strong> The explanation around the quotes is written by Claude and can be wrong. The writings of the Fathers are not in the library yet, so it does not quote them. It is for study and for preparing questions to bring to a priest, not a priest.</p>
+      <p><strong>Your usage.</strong> Questions in Ask use your own Claude account. Look up uses no AI.</p>
+    </details>
+  </div>
+</main>
+
+<footer class="bar">
+  <form id="askform">
+    <textarea id="q" rows="1" placeholder="Ask about the Scriptures…" aria-label="Your question"></textarea>
+    <button type="button" class="icon" id="mic" hidden aria-pressed="false" aria-label="Speak your question"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <button class="go" id="send" type="submit" disabled>Ask</button>
+  </form>
+  <form id="lookform" hidden>
+    <input type="search" id="lq" placeholder="Words or a reference" aria-label="Look up">
+  </form>
+</footer>
+
+<script src="canon.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
