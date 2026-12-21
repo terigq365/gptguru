@@ -74,7 +74,7 @@ Reply with only one JSON object, no other text:
     text.split(/\n{2,}/).forEach((para) => {
       const p = el("p");
       para.split(/(\[\d+\]|\[quotation removed\]|\[a quotation was removed here: it is not in the library\])/).forEach((bit) => {
-        if (/^\[\d+\]$/.test(bit)) p.append(el("span", "mk", bit));
+        if (/^\[\d+\]$/.test(bit)) p.append(el("span", "mk", bit.slice(1, -1)));
         else if (bit && bit.startsWith("[") && bit.includes("removed")) p.append(el("span", "gone", "quote removed"));
         else if (bit) p.append(document.createTextNode(bit));
       });
@@ -92,7 +92,7 @@ Reply with only one JSON object, no other text:
 
   function speakButton(getLines) {
     if (!tts) return null;
-    const b = el("button", "small", "Read aloud");
+    const b = el("button", "link", "Read aloud");
     b.type = "button";
     b.onclick = async () => {
       if (b.dataset.on) { tts.stop(); return; }
@@ -125,20 +125,25 @@ Reply with only one JSON object, no other text:
       const ol = el("ol", "srcs");
       ans.quotes.forEach((q, i) => {
         const li = el("li");
-        li.append(el("span", "n", `[${i + 1}]`));
-        const d = el("div");
-        d.append(el("span", "verse", q.text));
-        d.append(el("span", "ref", `${q.ref} · ${q.source}`));
+        li.append(el("span", "ref", q.ref));
+        const d = el("div"), v = el("span", "verse");
+        v.append(el("span", "n", `${i + 1}`), q.text);
+        d.append(v);
+        d.append(el("span", "src", q.source));
         li.append(d);
         ol.append(li);
       });
       a.append(ol);
     }
-    const meta = el("div", "meta");
-    if (ans.quotes.length) meta.append(el("span", "chip ok", `${ans.quotes.length} quotation${ans.quotes.length > 1 ? "s" : ""} checked against the text`));
-    if (ans.removed) meta.append(el("span", "chip", `${ans.removed} removed: words didn't match`));
-    if (ans.coverage === "not_covered") meta.append(el("span", "chip", "Not covered by the library"));
-    if (ans.kind === "pastoral") meta.append(el("span", "chip", "Please bring this to your priest"));
+    const meta = el("p", "meta");
+    const words = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+    const num = (n) => words[n] || String(n);
+    const said = [];
+    if (ans.quotes.length) said.push(`${num(ans.quotes.length)} quotation${ans.quotes.length > 1 ? "s" : ""}, each checked word for word against the text`);
+    if (ans.removed) said.push(`${num(ans.removed)} removed because the words did not match`);
+    if (ans.coverage === "not_covered") said.push("the library does not answer this");
+    if (ans.kind === "pastoral") said.push("please bring this to your priest");
+    if (said.length) { const t = said.join("; "); meta.append(t[0].toUpperCase() + t.slice(1) + ". "); }
     const sb = speakButton(() => speakable(ans));
     if (sb) meta.append(sb);
     a.append(meta);
@@ -286,17 +291,19 @@ Reply with only one JSON object, no other text:
     q = q.trim();
     if (!q || !index) return;
     const { passages, notes } = core.lookup(index, q);
-    notes.forEach((n) => ul.append(el("li", "note", n)));
+    notes.forEach((n) => ul.append(el("li", "note wide", n)));
     const seen = new Set();
     passages.concat(passages.length ? [] : index.search(q, 25)).forEach((p) => {
       if (seen.has(p.id)) return;
       seen.add(p.id);
       const li = el("li");
-      li.append(el("span", "verse", p.text));
-      li.append(el("span", "ref", `${p.ref} · ${p.source}`));
+      li.append(el("span", "ref", p.ref));
+      const d = el("div");
+      d.append(el("span", "verse", p.text), el("span", "src", p.source));
+      li.append(d);
       ul.append(li);
     });
-    if (!seen.size) ul.append(el("li", "", "Nothing found. Try other words, or the older English the translations use."));
+    if (!seen.size) ul.append(el("li", "wide", "Nothing found. Try other words, or the older English the translations use."));
     lookRows = [...seen].map((id) => ({ Reference: index.byId[id].ref, Text: index.byId[id].text, Source: index.byId[id].source }));
   }
   let lookRows = [];
@@ -335,9 +342,11 @@ Reply with only one JSON object, no other text:
   $("lq").addEventListener("input", (e) => { clearTimeout(lt); lt = setTimeout(() => lookUp(e.target.value), 150); });
 
   $("starts").replaceChildren(...STARTS.map((s) => {
-    const b = el("button", "", s); b.type = "button";
+    const li = el("li"), b = el("button", "", s);
+    b.type = "button";
     b.onclick = () => ask(s);
-    return b;
+    li.append(b);
+    return li;
   }));
 
   // ---------- state across new versions, and export ----------
