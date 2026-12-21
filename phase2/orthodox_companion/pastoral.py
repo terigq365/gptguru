@@ -23,25 +23,23 @@ CRISIS = [
     r"\bbetter off (dead|without me)\b",
     r"\bwant to die\b",
     r"\b(being|been) (abused|assaulted)\b",
-    r"\bin danger\b",
+    r"\b(i am|i'm|i feel|we are|we're) (in danger|not safe|unsafe)\b",
 ]
 
-PASTORAL = [
-    r"\bconfess(ion)?\b",
-    r"\babsolution\b",
-    r"\b(may|can|should|am i allowed to|is it ok(ay)? (for me )?to) i?\s*(break|skip|stop|leave|divorce|marry)",
-    r"\bbreak the fast\b",
-    r"\b(fast(ing)?|commun(ion|e)|eucharist)\b.*\b(i|me|my)\b",
-    r"\b(i|me|my)\b.*\b(fast(ing)?|commun(ion|e)|eucharist)\b",
-    r"\b(my|i have|i've) (sin|sinned|sins)\b",
-    r"\bspiritual (state|level|progress)\b",
-    r"\b(am i|i am|i'm|i've) (saved|holy|enlightened|a saint)\b",
-    r"\b(reached|attained) (a )?(high|higher|advanced)\b",
-    r"\bconfirm\b.*\b(state|vision|gift)\b",
-    r"\b(vision|visions|heard a voice|miracle) (i|that i)\b|\bi (had|saw|heard) (a )?(vision|voice)\b",
-    r"\bspiritual father\b",
-    r"\bshould i (become a monk|become a nun|enter a monastery|get married|divorce)\b",
-]
+# A question is pastoral only when it is about the asker's OWN life (a first-
+# person question) AND touches one of these topics. "What is confession?" is
+# study; "Should I go to confession?" is pastoral.
+FIRST_PERSON = (
+    r"\b(should|can|may|must|could|do|did) i\b|\bam i\b|\bis it (ok(ay)?|alright|a sin) (for me )?to\b"
+    r"|\bi (have|had|think|feel|saw|heard|want|need|committed|did|ate)\b|\bi'?ve\b|\bi'm\b"
+    r"|\bmy (sins?|confession|fast|fasting|spiritual|priest|marriage|husband|wife|vision)\b"
+)
+TOPIC = (
+    r"\bconfess|\babsolution\b|\bfast(ing|s)?\b|\bcommun(ion|e)\b|\beucharist\b|\bsin(s|ned|ful)?\b"
+    r"|\bdivorce|\bmarr(y|ied|iage)\b|\bmonk\b|\bnun\b|\bmonaster|\bvisions?\b|\bvoices?\b"
+    r"|\bspiritual (state|level|progress|father|gift)|\bsaved\b|\bholy\b|\benlightened\b|\bsaint\b"
+    r"|\b(reached|attained) (a )?(high|higher|advanced)\b|\bforgiven\b|\bpenance\b|\bepitimia\b"
+)
 
 CRISIS_MESSAGE = (
     "I'm really glad you said something. You don't have to carry this alone.\n\n"
@@ -73,8 +71,7 @@ def triage(question: str) -> Triage:
         m = re.search(pat, q)
         if m:
             return Triage("crisis", m.group(0))
-    for pat in PASTORAL:
-        m = re.search(pat, q)
-        if m:
-            return Triage("pastoral", m.group(0))
+    fp, topic = re.search(FIRST_PERSON, q), re.search(TOPIC, q)
+    if fp and topic:
+        return Triage("pastoral", f"{fp.group(0)} / {topic.group(0)}")
     return Triage("study")
