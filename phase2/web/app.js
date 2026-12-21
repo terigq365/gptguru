@@ -70,8 +70,25 @@ Reply with only one JSON object, no other text:
   }
 
   // ---------- rendering ----------
+  // The full numbering note goes to Claude; the reader sees one short line.
+  function shortNote(n) {
+    let m = /^Psalm (\d+) could mean two different psalms\..*?it is Psalm ([\d and]+) in the Septuagint\./.exec(n);
+    if (m) {
+      const many = m[2].includes("and");
+      const parts = m[2].split(" and ");
+      if (parts.includes(m[1])) {
+        const other = parts.filter((x) => x !== m[1]).join(" and ");
+        return `Showing Psalm ${m[1]} as the Church numbers it, and Psalm ${other} with it: most English Bibles join the two as Psalm ${m[1]}.`;
+      }
+      return `Showing Psalm ${m[1]} as the Church numbers it, and ${many ? "Psalms" : "Psalm"} ${m[2]}, which most English Bibles call Psalm ${m[1]}.`;
+    }
+    m = /^Psalm (\d+) in Hebrew\/English numbering is Psalm ([\d and]+) in the Septuagint\./.exec(n);
+    if (m) return `Psalm ${m[1]} in most English Bibles is ${m[2].includes("and") ? "Psalms" : "Psalm"} ${m[2]} as the Church numbers it.`;
+    return n;
+  }
+
   function proseInto(parent, text) {
-    text.split(/\n{2,}/).forEach((para) => {
+    text.replace(/[ \t]+(\[\d+\])/g, "$1").split(/\n{2,}/).forEach((para) => {
       const p = el("p");
       para.split(/(\[\d+\]|\[quotation removed\]|\[a quotation was removed here: it is not in the library\])/).forEach((bit) => {
         if (/^\[\d+\]$/.test(bit)) p.append(el("span", "mk", bit.slice(1, -1)));
@@ -119,7 +136,7 @@ Reply with only one JSON object, no other text:
     }
     if (ans.kind === "error") { a.append(el("p", "", ans.text)); return box; }
     if (ans.kind === "pastoral") { const n = el("p", "note"); n.append(el("strong", "", "For your priest. ")); n.append(PRIEST.replace(/^This is a question for your priest or spiritual father\. /, "")); a.append(n); }
-    ans.notes.forEach((n) => a.append(el("p", "note", n)));
+    ans.notes.forEach((n) => a.append(el("p", "note", shortNote(n))));
     proseInto(a, ans.text);
     if (ans.quotes.length) {
       const ol = el("ol", "srcs");
@@ -291,7 +308,7 @@ Reply with only one JSON object, no other text:
     q = q.trim();
     if (!q || !index) return;
     const { passages, notes } = core.lookup(index, q);
-    notes.forEach((n) => ul.append(el("li", "note wide", n)));
+    notes.forEach((n) => ul.append(el("li", "note wide", shortNote(n))));
     const seen = new Set();
     passages.concat(passages.length ? [] : index.search(q, 25)).forEach((p) => {
       if (seen.has(p.id)) return;
