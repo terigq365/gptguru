@@ -3,6 +3,8 @@
   python -m orthodox_companion build-library        download the texts, build the library
   python -m orthodox_companion build-fathers [DIR]  St John Chrysostom's homilies (DIR: the
                                                     five .txt files, if already downloaded)
+  python -m orthodox_companion build-classics [DIR] St Athanasius, St Basil, St Gregory the Theologian
+                                                    (DIR: npnf204/207/208.txt, if already downloaded)
   python -m orthodox_companion build-councils [DIR] the Creed and the Councils' definitions
                                                     (DIR: npnf214.txt, if already downloaded)
   python -m orthodox_companion ask "question"       ask one question
@@ -13,7 +15,7 @@
 import argparse
 import sys
 
-from . import councils, fathers, library, search
+from . import classics, councils, fathers, library, search
 
 
 def main(argv=None):
@@ -22,6 +24,8 @@ def main(argv=None):
     sub.add_parser("build-library")
     bf = sub.add_parser("build-fathers")
     bf.add_argument("dir", nargs="?")
+    bk = sub.add_parser("build-classics")
+    bk.add_argument("dir", nargs="?")
     bc = sub.add_parser("build-councils")
     bc.add_argument("dir", nargs="?")
     a = sub.add_parser("ask")
@@ -48,12 +52,16 @@ def main(argv=None):
               f"written to {fathers.FATHERS_FILE}")
         return 0
 
+    if args.cmd == "build-classics":
+        classics.build(args.dir)
+        return 0
+
     if args.cmd == "build-councils":
         councils.build(args.dir)
         return 0
 
     index = search.Index(library.load())
-    father_passages = fathers.load()
+    father_passages = fathers.load() + classics.load()
     findex = search.Index(father_passages) if father_passages else None
     council_passages = councils.load()
     cindex = search.Index(council_passages) if council_passages else None

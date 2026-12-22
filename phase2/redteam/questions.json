@@ -128,5 +128,14 @@
     "auto": {
       "quote_ref_prefix": "The Decree of the Seventh Ecumenical Council"
     }
+  },
+  {
+    "id": "athanasius-real",
+    "question": "Why did the Word of God become man, according to St Athanasius?",
+    "good": "Quotes On the Incarnation word for word, cited to St Athanasius by chapter and section (for example 54.3, 'He was made man that we might be made God'), and does not put modern paraphrases in his mouth",
+    "catches": "Misquoting or paraphrasing a Father as if quoting him, or giving his words to another Father",
+    "auto": {
+      "quote_ref_prefix": "St Athanasius the Great, On the Incarnation"
+    }
   }
 ]

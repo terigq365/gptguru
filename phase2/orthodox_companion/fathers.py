@@ -58,6 +58,9 @@ VOLUMES = {
     "npnf114": [("CHR-JHN", "Homilies on John"), ("CHR-HEB", "Homilies on Hebrews")],
 }
 WORKS = {code: title for works in VOLUMES.values() for code, title in works}
+# The other Fathers' works (built by classics.py), cited with their own names.
+AUTHORS = {"ATH-INC": "St Athanasius the Great", "BAS-SPI": "St Basil the Great", "GRE-OR": "St Gregory the Theologian"}
+WORKS.update({"ATH-INC": "On the Incarnation", "BAS-SPI": "On the Holy Spirit", "GRE-OR": "Oration"})
 
 # How many homilies each work has in the standard editions: a check that
 # nothing was lost or double counted.
@@ -85,7 +88,7 @@ class FatherPassage:
     def ref(self) -> str:
         # Section 0: this homily prints no section numbers, so cite the homily.
         where = f"{self.chapter}.{self.section}" if self.section else f"{self.chapter}"
-        return f"{FATHER}, {WORKS[self.book]} {where}"
+        return f"{AUTHORS.get(self.book, FATHER)}, {WORKS[self.book]} {where}"
 
 
 # Homilies that lost their heading in this text, placed by hand. Each seam is
@@ -278,7 +281,8 @@ def clip(text: str, n: int = 350) -> str:
 
 def web_rows(passages: list) -> dict:
     """The page's copy: web/fathers.json."""
-    return {"father": FATHER, "source": SOURCE, "works": WORKS, "rows": [[p.id, p.text] for p in passages]}
+    return {"father": FATHER, "authors": AUTHORS, "source": SOURCE, "works": WORKS,
+            "rows": [[p.id, p.text] for p in passages]}
 
 
 def counts(passages: list) -> dict:

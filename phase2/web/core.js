@@ -67,7 +67,7 @@
         return {
           id: id, book: book, chapter: +m[2], verse: m[3], section: section, text: text, father: true,
           // Section 0: the homily prints no section numbers, so cite the homily.
-          ref: meta.father + ", " + meta.works[book] + " " + m[2] + (section ? "." + section : ""),
+          ref: ((meta.authors && meta.authors[book]) || meta.father) + ", " + meta.works[book] + " " + m[2] + (section ? "." + section : ""),
           source: meta.source,
         };
       }

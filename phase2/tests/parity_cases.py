@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from orthodox_companion import councils, fathers, library, pastoral, quotecheck, search  # noqa: E402
+from orthodox_companion import classics, councils, fathers, library, pastoral, quotecheck, search  # noqa: E402
 from test_companion import CRISIS_Q, PASTORAL_Q, STUDY_Q  # noqa: E402
 
 idx = search.Index(library.load())
@@ -67,7 +67,7 @@ for prose in [
     cases["scrub"].append({"prose": prose, "out": out, "removed": removed})
 
 # The Fathers, when built: search, references, quotes from him, mixed quotes, clipping.
-fps = fathers.load()
+fps = fathers.load() + classics.load()
 if fps:
     fidx = search.Index(fps)
     lib = search.Library(idx, fidx)
@@ -102,6 +102,13 @@ if fps:
         for v in [" ".join(w[k : k + 6]), " ".join(w[max(0, k - 3) : k + 1]), " ".join(w[:3]) + " ... " + " ".join(w[k : k + 2])]:
             c = quotecheck.check_quote(lib, [p.id], v)
             cases["fathers"]["quotes"].append({"ids": [p.id], "text": v, "ok": c.ok, "ref": c.ref, "shown": c.text})
+    for p in classics.load()[::10]:  # every work by name: citations and quotes
+        w = p.text.split()
+        for v in [" ".join(w[:8]), " ".join(w[:4] + ["zzz"] + w[5:8])]:
+            c = quotecheck.check_quote(lib, [p.id], v)
+            cases["fathers"]["quotes"].append({"ids": [p.id], "text": v, "ok": c.ok, "ref": c.ref, "shown": c.text})
+    for q in ["made man that we might be made God", "Holy Ghost glorified together", "unbegotten begotten proceeding"]:
+        cases["fathers"]["search"].append({"q": q, "ids": [p.id for p in fidx.search(q, 5)]})
     long = max(fps, key=lambda p: len(p.text))
     cases["fathers"]["clip"].append({"text": long.text, "out": fathers.clip(long.text)})
     for prose in ['He says "Neglect Him not when naked; do not while here thou honorest Him".',
