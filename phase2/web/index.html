@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Orthodox study companion</title>
-<meta name="claude:search" content="A chat companion for studying Holy Scripture as the Eastern Orthodox Church reads it. Ask a question and get an answer drawn only from the Septuagint and the New Testament, with every quotation checked word for word against the text, or look verses up directly. Set like a printed Psalter, in one column of serif type with red rubrics and references in the margin; questions can be spoken and answers read aloud. A Bible study chatbot that sends pastoral questions to a priest.">
+<meta name="claude:search" content="A chat companion for studying Holy Scripture as the Eastern Orthodox Church reads it. Ask a question and get an answer drawn only from the Septuagint, the New Testament and St John Chrysostom’s homilies, with every quotation checked word for word against the text, or look verses up directly. Set like a printed Psalter, in one column of serif type with red rubrics and references in the margin; questions can be spoken and answers read aloud. A Bible study chatbot that sends pastoral questions to a priest.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
@@ -96,7 +96,7 @@ button:focus-visible{outline:2px solid var(--red);outline-offset:3px}
     <section id="ask" class="view">
       <div id="chat"></div>
       <div id="empty">
-        <p class="intro">Answers here come only from Brenton’s Septuagint and the King James New Testament. Every quotation is checked word for word against the text before you see it; one that does not match is taken out. Questions about your own confession, fasting or spiritual life are answered with the general teaching and sent to your priest.</p>
+        <p class="intro">Answers here come only from Brenton’s Septuagint, the King James New Testament and the homilies of St John Chrysostom. Every quotation is checked word for word against the text before you see it; one that does not match is taken out. Questions about your own confession, fasting or spiritual life are answered with the general teaching and sent to your priest.</p>
         <p class="rubric">Some questions to begin</p>
         <ul class="starts" id="starts"></ul>
       </div>
@@ -110,8 +110,9 @@ button:focus-visible{outline:2px solid var(--red);outline-offset:3px}
     <details>
       <summary>Sources, and what this can and cannot do</summary>
       <p><strong>Texts.</strong> Old Testament: Brenton, <em>The Septuagint Version of the Old Testament</em> (1851), with the Septuagint’s book names and Psalm numbering and the anagignoskomena; in this edition most of those are printed in the King James Apocrypha translation. New Testament: King James Version. Both public domain, from eBible.org; 36,572 verses.</p>
+      <p><strong>The Fathers.</strong> St John Chrysostom’s homilies on Matthew, John, Acts and the Epistles of St Paul, from the <em>Nicene and Post-Nicene Fathers</em> (ed. Philip Schaff, 1888–89), public domain, from the Christian Classics Ethereal Library: 469 of 477 homilies. The English was translated at Oxford for the <em>Library of the Fathers</em> and revised for this American edition, which in places brings the Bible text he quotes into line with the Revised Version of 1881; neither the translators nor the revisers were Orthodox. Words in square brackets were added by the English edition, not spoken by Chrysostom. The editors’ notes are left out, and eight homilies whose beginning or end could not be found with certainty are left out rather than risk a wrong citation. Every quotation is shown exactly as the edition prints it.</p>
       <p><strong>Guaranteed.</strong> Every quotation shown matches the library word for word, at the reference given. The check is done by the page, not by the AI.</p>
-      <p><strong>Not guaranteed.</strong> The explanation around the quotations is written by Claude and can be wrong. The writings of the Fathers are not in the library yet, so it does not quote them. It is for study and for preparing questions for a priest, not a priest.</p>
+      <p><strong>Not guaranteed.</strong> The explanation around the quotations is written by Claude and can be wrong. Of the Fathers, only St John Chrysostom is in the library; it does not quote any other. It is for study and for preparing questions for a priest, not a priest.</p>
       <p><strong>Your usage.</strong> Questions use your own Claude account. Look up uses no AI.</p>
     </details>
   </div>

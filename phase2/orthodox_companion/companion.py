@@ -9,6 +9,7 @@ import json
 import re
 from dataclasses import dataclass, field
 
+from . import fathers as fathers_mod
 from . import pastoral, quotecheck, search
 
 MODEL = "claude-opus-5-5"
@@ -17,10 +18,13 @@ SYSTEM_PROMPT = """You are a study companion for Eastern Orthodox Christians. Yo
 
 You answer ONLY from the library passages given in the user turn. Each passage has an id such as "PSA 50:3". The Old Testament is Brenton's English Septuagint (1851), with Septuagint book names and Psalm numbering; the New Testament is the King James Version.
 
+The library also holds one Father: St John Chrysostom's homilies on the New Testament, in the Nicene and Post-Nicene Fathers translation. Their passages are given separately, under "From the Fathers", with ids such as "CHR-MAT 50:4.4".
+
 How to answer:
 - Put every quotation in the "quotes" list, never in the answer prose. Each quote gives the passage ids it comes from and the words copied exactly from those passages. Copy the words exactly; you may leave words out with "..." but never change, modernize or add a word. Code will check every quote against the library and remove any that do not match.
 - In the answer prose, point to quotes with markers like [1], [2] in the order of the quotes list. Do not put any quotation marks around text you attribute to Scripture, a saint or a Father in the prose.
-- Read Scripture within the Tradition of the Church. Where you mention how the Fathers or the Church's services read a passage, say so plainly as general knowledge and name the Father, but do not quote them: their writings are not yet in the library. Never invent a saying of a saint or Father.
+- Read Scripture within the Tradition of the Church. You may quote St John Chrysostom, but only from the passages given, exactly, through the quotes list like any other quotation. Say plainly in the prose when a quotation is his, and never present his words as Scripture or Scripture as his. Use him where he helps explain the passage; you need not use him at all.
+- No other Father is in the library. You may say as general knowledge how another Father or the Church's services read a passage, naming them, but do not quote them. Never invent a saying of a saint or Father.
 - If the passages do not answer the question, set coverage to "not_covered" and say so in one or two sentences. Do not answer from memory as if it were the library.
 - Never write new prayers, psalms or scripture, and never present your own words as tradition.
 - Where the Orthodox teaching differs from other Christian traditions, give the Orthodox teaching and state the other view fairly in "differences". Do not blend them. Where the Fathers differ among themselves, or a matter is local practice, say so; do not settle what belongs to bishops.
@@ -86,13 +90,13 @@ class Answer:
         return "\n".join(out)
 
 
-def _passages_block(passages) -> str:
+def _passages_block(passages, clip=None) -> str:
     seen, lines = set(), []
     for p in passages:
         if p.id in seen:
             continue
         seen.add(p.id)
-        lines.append(f"[{p.id}] ({p.ref}, {p.source}) {p.text}")
+        lines.append(f"[{p.id}] ({p.ref}, {p.source}) {clip(p.text) if clip else p.text}")
     return "\n".join(lines)
 
 
@@ -108,10 +112,13 @@ def _renumber(prose: str, keep: list) -> str:
 
 
 class Companion:
-    def __init__(self, index, client=None, model: str = MODEL, k: int = 14):
-        self.index = index
+    def __init__(self, index, client=None, model: str = MODEL, k: int = 14, fathers=None, k_fathers: int = 5):
+        self.index = index  # Scripture
+        self.fathers = fathers  # St John Chrysostom, or None
+        self.library = search.Library(index, fathers)  # every quote is checked against both
         self.model = model
         self.k = k
+        self.k_fathers = k_fathers
         if client is None:
             import anthropic
 
@@ -123,12 +130,20 @@ class Companion:
         found = self.index.search(question, self.k)
         return ref_passages + found, notes
 
+    def retrieve_fathers(self, question: str, scripture: list) -> list:
+        """Chrysostom passages for the question and the verses it brought in."""
+        if not self.fathers:
+            return []
+        query = question + " " + " ".join(p.text for p in scripture[:6])
+        return self.fathers.search(query, self.k_fathers)
+
     def ask(self, question: str) -> Answer:
         tri = pastoral.triage(question)
         if tri.kind == "crisis":
             return Answer(question, "crisis", pastoral.CRISIS_MESSAGE)
 
         passages, notes = self.retrieve(question)
+        fathers = self.retrieve_fathers(question, passages)
         user = (
             f"Question: {question}\n\n"
             + (f"Numbering notes: {' '.join(notes)}\n\n" if notes else "")
@@ -139,6 +154,7 @@ class Companion:
             )
             + "Library passages:\n"
             + (_passages_block(passages) or "(none found)")
+            + (f"\n\nFrom the Fathers:\n{_passages_block(fathers, clip=fathers_mod.clip)}" if fathers else "")
         )
 
         response = self.client.beta.messages.create(
@@ -166,7 +182,7 @@ class Companion:
 
         kept, dropped, keep_numbers = [], [], []
         for i, q in enumerate(data["quotes"], 1):
-            c = quotecheck.check_quote(self.index, q["passage_ids"], q["text"])
+            c = quotecheck.check_quote(self.library, q["passage_ids"], q["text"])
             if c.ok:
                 kept.append(c)
                 keep_numbers.append(i)
@@ -174,9 +190,9 @@ class Companion:
                 dropped.append(c)
 
         prose = _renumber(data["answer"], keep_numbers)
-        prose, removed = quotecheck.scrub_prose(self.index, prose)
+        prose, removed = quotecheck.scrub_prose(self.library, prose)
         if data.get("differences"):
-            d, more = quotecheck.scrub_prose(self.index, data["differences"])
+            d, more = quotecheck.scrub_prose(self.library, data["differences"])
             removed += more
             prose += "\n\nOther traditions: " + d
 

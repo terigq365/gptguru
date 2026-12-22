@@ -30,12 +30,28 @@ cases.refs.forEach((c) => {
 cases.triage.forEach((c) => same("triage " + c.q, core.triage(c.q), c.kind));
 cases.quotes.forEach((c) => {
   const r = core.checkQuote(idx, c.ids, c.text);
-  same("quote " + c.ids + " " + c.text.slice(0, 40), { ok: r.ok, ref: r.ref }, { ok: c.ok, ref: c.ref });
+  same("quote " + c.ids + " " + c.text.slice(0, 40), { ok: r.ok, ref: r.ref, shown: r.text }, { ok: c.ok, ref: c.ref, shown: c.shown });
 });
 cases.scrub.forEach((c) => {
   const r = core.scrubProse(idx, c.prose);
   same("scrub " + c.prose.slice(0, 30), { out: r.text, removed: r.removed }, { out: c.out, removed: c.removed });
 });
+
+if (cases.fathers) {
+  const f = JSON.parse(fs.readFileSync(path.join(web, "fathers.json"), "utf8"));
+  const fidx = new core.Index(f.rows, f);
+  const lib = new core.Library(idx, fidx);
+  cases.fathers.search.forEach((c) => same("fathers search " + c.q, fidx.search(c.q, 5).map((p) => p.id), c.ids));
+  cases.fathers.quotes.forEach((c) => {
+    const r = core.checkQuote(lib, c.ids, c.text);
+    same("fathers quote " + c.ids + " " + c.text.slice(0, 40), { ok: r.ok, ref: r.ref, shown: r.text }, { ok: c.ok, ref: c.ref, shown: c.shown });
+  });
+  cases.fathers.scrub.forEach((c) => {
+    const r = core.scrubProse(lib, c.prose);
+    same("fathers scrub " + c.prose.slice(0, 30), { out: r.text, removed: r.removed }, { out: c.out, removed: c.removed });
+  });
+  cases.fathers.clip.forEach((c) => same("clip", core.clip(c.text), c.out));
+} else console.log("(no Fathers built: their cases skipped)");
 
 console.log(`${total - fails}/${total} agree` + (fails ? ` (${fails} differ)` : ""));
 process.exit(fails ? 1 : 0);

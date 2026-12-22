@@ -53,6 +53,15 @@ def test_book_names():
 # --- library parsing --------------------------------------------------------
 
 
+def test_parse_usfm_drops_word_attributes_in_words_of_christ():
+    usfm = (
+        "\\id MAT\n\\c 25\n\\v 40 \\wj \\+w Verily|strong=\"G0281\"\\+w* \\+w I say|strong=\"G3004\"\\+w* "
+        "\\+w unto|strong=\"G5213\"\\+w* you\\wj*\n"
+    )
+    (p,) = list(parse_usfm(usfm, "KJV"))
+    assert p.text == "Verily I say unto you"
+
+
 def test_parse_usfm_drops_notes_keeps_added_words():
     usfm = (
         "\\id PSA - test\n\\c 21\n\\d\n\\v 1 For the end.\n\\p\n"
@@ -82,6 +91,35 @@ def test_changed_word_fails(index):
 
 def test_modernized_wording_fails(index):
     assert not quotecheck.check_quote(index, ["WIS 1:13"], "God did not make death").ok
+
+
+def test_shown_in_the_editions_words(index):
+    c = quotecheck.check_quote(index, ["PSA 50:3"], "have mercy upon me o god according to thy great mercy")
+    assert c.ok and c.text == "Have mercy upon me, O God, according to thy great mercy"
+
+
+def test_open_bracket_across_verses_is_shown_as_printed():
+    idx = search.Index([Passage("ESG 1:1", B, "ESG", 1, "1", "[ In the second year of the reign of Artaxerxes the great king")])
+    c = quotecheck.check_quote(idx, ["ESG 1:1"], "the second year of the reign")
+    assert c.ok and c.text == "the second year of the reign"
+
+
+def test_a_run_must_be_continuous(index):
+    # PASSAGES has WIS 1:13 then 1TH 5:17 then JHN 1:1; PSA 21:1 and 21:2 stand together.
+    assert quotecheck.check_quote(index, ["PSA 21:1", "PSA 21:2"], "a Psalm of David. O God, my God").ok
+    c = quotecheck.check_quote(index, ["PSA 21:2", "PSA 21:1"], "O God, my God")
+    assert not c.ok  # out of order
+    c = quotecheck.check_quote(index, ["PSA 21:1", "PSA 50:3"], "a Psalm of David ... Have mercy upon me")
+    assert not c.ok and "continuous" in c.reason
+
+
+def test_run_across_chapters_is_cited_in_full():
+    idx = search.Index([
+        Passage("JHN 1:51", K, "JHN", 1, "51", "Verily, verily, I say unto you, Hereafter ye shall see heaven open."),
+        Passage("JHN 2:1", K, "JHN", 2, "1", "And the third day there was a marriage in Cana of Galilee."),
+    ])
+    c = quotecheck.check_quote(idx, ["JHN 1:51", "JHN 2:1"], "ye shall see heaven open. And the third day")
+    assert c.ok and c.ref == "John 1:51–2:1"
 
 
 def test_ellipsis_in_order(index):

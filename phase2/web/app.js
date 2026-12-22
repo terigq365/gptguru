@@ -3,7 +3,8 @@
 {
   const $ = (id) => document.getElementById(id);
   const core = window.makeCore(window.CANON);
-  let index = null;
+  let index = null; // Scripture
+  let library = null; // Scripture and, once loaded, St John Chrysostom: every quote is checked against it
   let sample = null, tts = null, dict = null;
   let busy = null; // AbortController of the running question
   let turns = []; // [{q, kind, a: {...rendered answer data}}]
@@ -14,16 +15,20 @@
     "What does Wisdom of Solomon say about death?",
     "How do the Gospels describe the Transfiguration?",
     "What does St Paul say about prayer?",
+    "How does St John Chrysostom explain the Beatitudes?",
   ];
 
   const RULES = `You are a study companion for Eastern Orthodox Christians. You help people find, read and understand the Holy Scriptures as the Orthodox Church reads them. You are not a spiritual father, a priest or a source of grace, and you never present yourself as one.
 
 You answer ONLY from library passages: those given with each question, and any you find with the search_library and read_passage tools when they are offered. Each passage has an id such as "PSA 50:3". The Old Testament is Brenton's English Septuagint (1851), with Septuagint book names and Psalm numbering; the New Testament is the King James Version. When searching, use the older English words these translations use (for example "mercy", "thee", "transgression").
 
+The library also holds one Father: St John Chrysostom's homilies on the New Testament, in the Nicene and Post-Nicene Fathers translation. Their passages are given separately, under "From the Fathers", with ids such as "CHR-MAT 50:4.4", and the search_fathers tool finds more when it is offered. A long passage may be cut short and marked [continues]; quote only words you were given.
+
 How to answer:
 - Put every quotation in the "quotes" list, never in the answer prose. Each quote gives the passage ids it comes from and the words copied exactly from those passages. Copy exactly; you may leave words out with "..." but never change, modernize or add a word. Code checks every quote against the library and removes any that do not match.
 - In the answer prose, point to quotes with markers like [1], [2] in the order of the quotes list. Put no quotation marks around words you attribute to Scripture, a saint or a Father.
-- Read Scripture within the Tradition of the Church. You may say plainly, as general knowledge, how a named Father or the Church's services read a passage, but do not quote them: their writings are not in the library. Never invent a saying of a saint or Father.
+- Read Scripture within the Tradition of the Church. You may quote St John Chrysostom, but only from the passages given, exactly, through the quotes list like any other quotation. Say plainly in the prose when a quotation is his, and never present his words as Scripture or Scripture as his. Use him where he helps explain the passage; you need not use him at all.
+- No other Father is in the library. You may say as general knowledge how another Father or the Church's services read a passage, naming them, but do not quote them. Never invent a saying of a saint or Father.
 - If the passages do not answer the question, set coverage to "not_covered" and say so in one or two sentences. Do not answer from memory as if it were the library.
 - Never write new prayers, psalms or scripture, and never present your own words as tradition.
 - Where the Orthodox teaching differs from other Christian traditions, give the Orthodox teaching and state the other view fairly in "differences". Do not blend them. Where the Fathers differ among themselves, or a matter is local practice, say so; do not settle what belongs to bishops.
@@ -49,23 +54,33 @@ Reply with only one JSON object, no other text:
   function scrollEnd() { const m = $("main"); m.scrollTop = m.scrollHeight; }
 
   // ---------- loading the library, with progress ----------
-  async function loadLibrary() {
-    const r = await fetch("library.json");
-    if (!r.ok || !r.body) throw new Error("library " + r.status);
+  async function fetchJson(url, label) {
+    const r = await fetch(url);
+    if (!r.ok || !r.body) throw new Error(url + " " + r.status);
     const reader = r.body.getReader(), parts = [];
     let got = 0;
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
       parts.push(value); got += value.length;
-      status(`Loading the library… ${(got / 1e6).toFixed(1)} MB`);
+      status(`Loading ${label}… ${(got / 1e6).toFixed(1)} MB`);
     }
     const buf = new Uint8Array(got);
     let off = 0;
     for (const p of parts) { buf.set(p, off); off += p.length; }
-    status("Preparing the library…");
+    status(`Preparing ${label}…`);
     await new Promise((res) => setTimeout(res, 0));
-    index = new core.Index(JSON.parse(new TextDecoder().decode(buf)));
+    return JSON.parse(new TextDecoder().decode(buf));
+  }
+  async function loadLibrary() {
+    index = new core.Index(await fetchJson("library.json", "the library"));
+    library = new core.Library(index);
+    status("");
+  }
+  // Chrysostom comes after Scripture, so asking can start first.
+  async function loadFathers() {
+    const f = await fetchJson("fathers.json", "St John Chrysostom");
+    library = new core.Library(index, new core.Index(f.rows, f));
     status("");
   }
 
@@ -142,7 +157,8 @@ Reply with only one JSON object, no other text:
       const ol = el("ol", "srcs");
       ans.quotes.forEach((q, i) => {
         const li = el("li");
-        li.append(el("span", "ref", q.ref));
+        // Keep the number with the word before it: "Acts 3", not "Acts / 3".
+        li.append(el("span", "ref", q.ref.replace(/ (\S+)$/, "\u00a0$1")));
         const d = el("div"), v = el("span", "verse");
         v.append(el("span", "n", `${i + 1}`), q.text);
         d.append(v);
@@ -174,16 +190,16 @@ Reply with only one JSON object, no other text:
   }
 
   // ---------- asking ----------
-  function passagesBlock(ps) {
+  function passagesBlock(ps, clip) {
     const seen = new Set(), out = [];
     for (const p of ps) {
       if (seen.has(p.id)) continue;
       seen.add(p.id);
-      out.push(`[${p.id}] (${p.ref}, ${p.source}) ${p.text}`);
+      out.push(`[${p.id}] (${p.ref}, ${p.source}) ${clip ? core.clip(p.text) : p.text}`);
     }
     return out.join("\n");
   }
-  const brief = (ps) => ps.map((p) => ({ id: p.id, ref: p.ref, text: p.text }));
+  const brief = (ps, clip) => ps.map((p) => ({ id: p.id, ref: p.ref, text: clip ? core.clip(p.text) : p.text }));
 
   function renumber(prose, keep) {
     const map = new Map(keep.map((old, i) => [old, i + 1]));
@@ -223,10 +239,14 @@ Reply with only one JSON object, no other text:
 
     const { passages: refPs, notes } = core.lookup(index, question);
     const found = index.search(question, 14);
+    const scripture = refPs.concat(found);
+    const fidx = library.fathers;
+    const fathers = fidx ? fidx.search(question + " " + scripture.slice(0, 6).map((p) => p.text).join(" "), 5) : [];
     const user = `Question: ${question}\n\n` +
       (notes.length ? `Numbering notes: ${notes.join(" ")}\n\n` : "") +
       (kind === "pastoral" ? "This is a pastoral question for the person's priest: give only general teaching.\n\n" : "") +
-      "Library passages:\n" + (passagesBlock(refPs.concat(found)) || "(none found)");
+      "Library passages:\n" + (passagesBlock(scripture) || "(none found)") +
+      (fathers.length ? "\n\nFrom the Fathers:\n" + passagesBlock(fathers, true) : "");
 
     const opts = { signal: ctl.signal };
     try {
@@ -246,6 +266,12 @@ Reply with only one JSON object, no other text:
             execute: (i) => { const r = String(i.reference || ""); progress(`Reading ${r}…`); const got = core.lookup(index, r + " LXX"); if (!got.passages.length) throw new Error("No such reference in the library"); return brief(got.passages); },
           },
         ];
+        if (fidx) opts.tools.push({
+          name: "search_fathers",
+          description: "Search St John Chrysostom's homilies on the New Testament (Nicene and Post-Nicene Fathers translation) by words. Returns up to 5 passages with ids; long ones are cut short and marked [continues].",
+          inputSchema: { type: "object", properties: { query: { type: "string" } }, required: ["query"] },
+          execute: (i) => { const q = String(i.query || ""); progress(`Searching St John Chrysostom for “${q}”…`); return brief(fidx.search(q, 5), true); },
+        });
       } else opts.cache = false;
       progress("Thinking…");
       const data = await sample.json([{ role: "user", content: RULES }, ...prior, { role: "user", content: user }], opts);
@@ -266,15 +292,15 @@ Reply with only one JSON object, no other text:
     let dropped = 0;
     (Array.isArray(data.quotes) ? data.quotes : []).forEach((q, i) => {
       const ids = Array.isArray(q && q.passage_ids) ? q.passage_ids.map(String) : [];
-      const c = core.checkQuote(index, ids, String((q && q.text) || ""));
-      if (c.ok) { kept.push({ text: c.text, ref: c.ref, source: index.byId[c.ids[0]].source }); keep.push(i + 1); }
+      const c = core.checkQuote(library, ids, String((q && q.text) || ""));
+      if (c.ok) { kept.push({ text: c.text, ref: c.ref, source: library.byId[c.ids[0]].source }); keep.push(i + 1); }
       else dropped++;
     });
     let text = renumber(data.answer, keep);
-    let s = core.scrubProse(index, text);
+    let s = core.scrubProse(library, text);
     text = s.text; dropped += s.removed.length;
     if (data.differences) {
-      const d = core.scrubProse(index, String(data.differences));
+      const d = core.scrubProse(library, String(data.differences));
       dropped += d.removed.length;
       text += "\n\nOther traditions: " + d.text;
     }
@@ -428,7 +454,10 @@ Reply with only one JSON object, no other text:
       if ($("lq").value) lookUp($("lq").value);
     } catch (e) {
       status("The library couldn't be loaded. Please reload the page.");
+      return;
     }
+    // Without Chrysostom the page still works: answers just won't quote him.
+    loadFathers().catch(() => status(""));
   }
   const hot = window.claude && window.claude.hot;
   if (hot && hot.ready) hot.ready(start); else start(hot && hot.data ? hot.data : {});

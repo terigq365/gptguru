@@ -59,7 +59,9 @@ _VERSE = re.compile(r"\\v\s+(\S+)\s*")
 
 def _clean(text: str) -> str:
     text = _NOTE.sub(" ", text)
-    text = re.sub(r"\\w\s+([^|\\]*)\|[^\\]*\\w\*", r"\1", text)  # word attributes
+    # Word attributes: \w word|strong="G2532"\w*, and \+w ...\+w* nested inside
+    # another marker, as in the words of Christ (\wj ... \wj*).
+    text = re.sub(r"\\\+?w\s+([^|\\]*)\|[^\\]*\\\+?w\*", r"\1", text)
     text = _CHAR_MARK.sub("", text)
     return " ".join(text.split())
 

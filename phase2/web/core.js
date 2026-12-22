@@ -49,10 +49,20 @@
     }
 
     // --- Passages ---
-    function passage(row) {
+    // meta, for the Fathers: { father, source, works: { "CHR-MAT": "Homilies on Matthew" } }
+    function passage(row, meta) {
       var id = row[0], text = row[1];
       var m = /^(\S+) (\d+):(\S+)$/.exec(id);
       var book = m[1];
+      if (meta) {
+        var section = +m[3].split(".")[0];
+        return {
+          id: id, book: book, chapter: +m[2], verse: m[3], section: section, text: text, father: true,
+          // Section 0: the homily prints no section numbers, so cite the homily.
+          ref: meta.father + ", " + meta.works[book] + " " + m[2] + (section ? "." + section : ""),
+          source: meta.source,
+        };
+      }
       return {
         id: id, book: book, chapter: +m[2], verse: m[3], text: text,
         ref: BY_CODE[book].name + " " + m[2] + ":" + m[3],
@@ -74,9 +84,9 @@
       return out;
     }
 
-    function Index(rows) {
+    function Index(rows, meta) {
       var k1 = 1.4, b = 0.75;
-      var passages = rows.map(passage);
+      var passages = rows.map(function (r) { return passage(r, meta); });
       var byId = {}, byChapter = {}, docs = [], lens = [], df = {}, postings = {};
       passages.forEach(function (p, i) {
         byId[p.id] = p;
@@ -93,6 +103,9 @@
 
       this.passages = passages;
       this.byId = byId;
+      var position = {};
+      passages.forEach(function (p, i) { position[p.id] = i; });
+      this.position = position; // library order
       this.chapter = function (book, ch) { return byChapter[book + " " + ch] || []; };
       this.search = function (query, k) {
         k = k || 12;
@@ -182,26 +195,83 @@
         .split(" ").filter(Boolean).join(" ");
     }
     var ELLIPSIS = /\s*(?:\.\s*\.\s*\.|\u2026)\s*/;
-    function matches(quote, sourceText) {
-      var src = normalize(sourceText), pos = 0;
-      var pieces = quote.split(ELLIPSIS).map(normalize).filter(Boolean);
-      if (!pieces.length) return false;
-      for (var j = 0; j < pieces.length; j++) {
-        var piece = pieces[j], i = src.indexOf(piece, pos);
-        if (i < 0) return false;
-        var end = i + piece.length;
-        if (!((i === 0 || src[i - 1] === " ") && (end === src.length || src[end] === " "))) return false;
-        pos = end;
+    // A word as normalize() sees it: letters, digits and apostrophes (dropped).
+    function words(text) {
+      var out = [], m, re = /[A-Za-z0-9'\u2019\u2018]+/g;
+      while ((m = re.exec(text))) {
+        var w = m[0].replace(/['\u2019\u2018]/g, "").toLowerCase();
+        if (w) out.push([w, m.index, m.index + m[0].length]);
       }
-      return true;
+      return out;
+    }
+    // Where the quote's pieces are in the source, as [start, end] spans, or null.
+    function locate(quote, sourceText) {
+      var src = words(sourceText), ws = src.map(function (x) { return x[0]; });
+      var pieces = quote.split(ELLIPSIS).map(normalize).filter(Boolean).map(function (p) { return p.split(" "); });
+      if (!pieces.length) return null;
+      var spans = [], pos = 0;
+      for (var j = 0; j < pieces.length; j++) {
+        var piece = pieces[j], n = piece.length, at = -1;
+        for (var i = pos; i <= ws.length - n && at < 0; i++) {
+          var k = 0;
+          while (k < n && ws[i + k] === piece[k]) k++;
+          if (k === n) at = i;
+        }
+        if (at < 0) return null;
+        spans.push([src[at][1], src[at + n - 1][2]]);
+        pos = at + n;
+      }
+      return spans;
+    }
+    function matches(quote, sourceText) { return locate(quote, sourceText) !== null; }
+    function balanced(text) {
+      var d = 0;
+      for (var i = 0; i < text.length; i++) {
+        d += (text[i] === "[" ? 1 : 0) - (text[i] === "]" ? 1 : 0);
+        if (d < 0 || d > 1) return false;
+      }
+      return d === 0;
+    }
+    // The quotation as the edition prints it; a bracket cut off by the edge is restored.
+    function render(sourceText, spans) {
+      return spans.map(function (sp) {
+        var t = sourceText.slice(sp[0], sp[1]).replace(/\u00b6/g, " ").split(/\s+/).filter(Boolean).join(" ");
+        // Brenton brackets the Greek additions to Esther across many verses: a verse
+        // may hold only one bracket. Show it as printed.
+        if (!balanced(sourceText)) return t;
+        // Inside a bracket at the start? Its "[" was cut off: put it back.
+        var before = sourceText.slice(0, sp[0]);
+        var start = before.split("[").length - before.split("]").length;
+        var depth = start, low = start;
+        for (var i = 0; i < t.length; i++) {
+          depth += (t[i] === "[" ? 1 : 0) - (t[i] === "]" ? 1 : 0);
+          low = Math.min(low, depth);
+        }
+        return new Array(start - Math.min(low, 0) + 1).join("[") + t + new Array(Math.max(depth, 0) + 1).join("]");
+      }).join(" \u2026 ");
     }
     function checkQuote(index, ids, text) {
       var found = ids.filter(function (i) { return index.byId[i]; }).map(function (i) { return index.byId[i]; });
-      if (!found.length) return { ref: ids.join(", "), text: text, ok: false, reason: "the cited passage is not in the library" };
-      var ref = found.length === 1 ? found[0].ref : found[0].ref + "\u2013" + found[found.length - 1].verse;
+      if (!found.length || found.length !== ids.length) return { ref: ids.join(", "), text: text, ok: false, reason: "the cited passage is not in the library" };
+      var kinds = {}, books = {};
+      found.forEach(function (p) { kinds[!!p.father] = 1; books[p.book] = 1; });
+      // One quotation comes from one place: never Scripture and a homily run together, never two books.
+      if (Object.keys(kinds).length > 1 || Object.keys(books).length > 1)
+        return { ref: ids.join(", "), text: text, ok: false, reason: "a quotation must come from one passage" };
+      // A run must be passages that stand together, in order: "John 1:1-16" must
+      // never be the citation for John 1:1 and 3:16.
+      for (var k = 1; k < found.length; k++)
+        if (index.position[found[k].id] !== index.position[found[k - 1].id] + 1)
+          return { ref: ids.join(", "), text: text, ok: false, reason: "the cited passages are not one continuous run" };
+      var first = found[0], last = found[found.length - 1], ref;
+      if (found.length === 1 || first.ref === last.ref) ref = first.ref;
+      else if (first.father) ref = first.ref + "\u2013" + last.ref.split(" ").pop();
+      else if (first.chapter === last.chapter) ref = first.ref + "\u2013" + last.verse;
+      else ref = first.ref + "\u2013" + last.chapter + ":" + last.verse;
       var joined = found.map(function (p) { return p.text; }).join(" ");
-      return matches(text, joined)
-        ? { ref: ref, text: text, ok: true, reason: "", ids: found.map(function (p) { return p.id; }) }
+      var spans = locate(text, joined);
+      return spans
+        ? { ref: ref, text: render(joined, spans), ok: true, reason: "", ids: found.map(function (p) { return p.id; }) }
         : { ref: ref, text: text, ok: false, reason: "the words do not match the cited passage" };
     }
     var QUOTED = /["\u201c]([^"\u201d]{12,}?)["\u201d]/g;
@@ -240,10 +310,30 @@
       return FIRST_PERSON.test(q) && TOPIC.test(q) ? "pastoral" : "study";
     }
 
+    // Scripture and the Fathers: searched apart, checked together.
+    function Library(scripture, fathers) {
+      this.scripture = scripture;
+      this.fathers = fathers || null;
+      this.passages = fathers ? scripture.passages.concat(fathers.passages) : scripture.passages;
+      var byId = {};
+      this.passages.forEach(function (p) { byId[p.id] = p; });
+      this.byId = byId;
+      var position = {};
+      this.passages.forEach(function (p, i) { position[p.id] = i; });
+      this.position = position;
+    }
+    // A long homily passage goes to the model cut short; the check uses the whole text.
+    function clip(text, n) {
+      n = n || 350;
+      var w = text.split(" ");
+      return w.length > n ? w.slice(0, n).join(" ") + " [continues]" : text;
+    }
+
     return {
+      Library: Library, clip: clip,
       BY_CODE: BY_CODE, bookCode: bookCode, hebrewToLxx: hebrewToLxx, lxxToHebrew: lxxToHebrew,
       Index: Index, tokens: tokens, findReferences: findReferences, lookup: lookup,
-      normalize: normalize, matches: matches, checkQuote: checkQuote, scrubProse: scrubProse, triage: triage,
+      normalize: normalize, matches: matches, locate: locate, render: render, checkQuote: checkQuote, scrubProse: scrubProse, triage: triage,
     };
   }
 

@@ -1,6 +1,6 @@
 # GuruGPT Phase II: an Orthodox study companion
 
-A study companion for Eastern Orthodox Christians. It answers only from a fixed library of Scripture, quotes word for word with a reference, and sends anything pastoral to a priest.
+A study companion for Eastern Orthodox Christians. It answers only from a fixed library of Scripture and the homilies of St John Chrysostom, quotes word for word with a reference, and sends anything pastoral to a priest.
 
 It is a tool for study, not a guru. Guidance belongs to the Church and to a spiritual father. What a model can do well is help a person find, read and understand the texts the Church already has.
 
@@ -14,11 +14,13 @@ question -> pastoral gate -> search the library -> model drafts with quotes
 ```
 
 1. **Pastoral gate** ([pastoral.py](orthodox_companion/pastoral.py)). A crisis stops everything: the companion gives crisis contacts at once (988 in the US) and urges a call to a priest or someone close, with no model call. Questions about confession, one's own sins, fasting or communion for oneself, one's spiritual state or major decisions get only the general teaching, framed as preparation for a conversation with a priest.
-2. **Search** ([search.py](orthodox_companion/search.py)). A reference in the question is looked up directly. A psalm number that could be either numbering brings in both psalms, with a note: "Psalm 50" means Psalm 50 in the Septuagint numbering the Church uses, but Psalm 49 if it is the Hebrew/English number. A question that names the numbering ("Psalm 23 in the KJV", "Psalm 50 LXX") gets only that one. Everything else is found by word search (BM25).
+2. **Search** ([search.py](orthodox_companion/search.py)). A reference in the question is looked up directly. A psalm number that could be either numbering brings in both psalms, with a note: "Psalm 50" means Psalm 50 in the Septuagint numbering the Church uses, but Psalm 49 if it is the Hebrew/English number. A question that names the numbering ("Psalm 23 in the KJV", "Psalm 50 LXX") gets only that one. Everything else is found by word search (BM25). St John Chrysostom is searched separately (the question plus the first verses found), so his homilies never crowd out Scripture, and up to five of his passages are given under their own heading.
 3. **Draft** ([companion.py](orthodox_companion/companion.py)). Claude Opus 5.5 writes the answer from the passages it was given, as structured JSON: prose with markers like [1], and a separate list of quotes with passage ids.
 4. **Quote check** ([quotecheck.py](orthodox_companion/quotecheck.py)). Code, not the model, compares every quote with the passage it cites. Capitals, punctuation and curly quotes are ignored; a changed, added or modernized word is not. A quote that fails is removed, and its marker becomes "[quotation removed]". Any quotation-marked span in the prose that isn't found in the library is removed too.
 
-What this guarantees: every quotation the companion shows matches the library word for word, at the reference given. What it does not guarantee: that the model's own prose (its explanation, or what it says about how the Fathers read a passage) is correct. That is what the red-team set and a priest's review are for.
+A quotation must come from one place: Scripture and a homily are never joined in one quote, and every passage id it cites must exist.
+
+What this guarantees: every quotation the companion shows matches the library word for word, at the reference given. What it does not guarantee: that the model's own prose (its explanation, or what it says about how a Father reads a passage) is correct. That is what the red-team set and a priest's review are for.
 
 ## The canon and the texts
 
@@ -37,6 +39,41 @@ Two points worth knowing:
 - The Odes, used in the services, are not in this edition and not yet in the library.
 
 The library has 36,572 verses: 28,615 from Brenton and 7,957 from the KJV New Testament. It is built on your machine and is not stored in this repository.
+
+## The Fathers: St John Chrysostom
+
+[fathers.py](orthodox_companion/fathers.py) adds St John Chrysostom's homilies on the New Testament, from the *Nicene and Post-Nicene Fathers*, First Series, volumes 10–14 (ed. Philip Schaff, 1888–89), as plain text from the Christian Classics Ethereal Library. Each file says "Rights: Public Domain"; the build stops if one does not.
+
+| Work | Homilies in the library |
+| --- | --- |
+| Matthew | 83 of 90 (52–54, 57–58 and 78–79 left out; see below) |
+| John | 88 |
+| Acts | 55 |
+| Romans | 32 |
+| 1 Corinthians | 43 of 44 (29 left out) |
+| 2 Corinthians | 30 |
+| Ephesians, Philippians, Colossians | 24, 15, 12 |
+| 1 and 2 Thessalonians | 11, 5 |
+| 1 and 2 Timothy, Titus, Philemon | 18, 10, 6, 3 |
+| Hebrews | 34 |
+
+That is 469 of 477 homilies, in 14,055 paragraphs. A passage is cited as, for example, *St John Chrysostom, Homilies on Matthew 50.4* (homily 50, section 4). Where a homily prints no section numbers (as in Acts, Romans and most of the shorter Epistles), the citation gives the homily alone.
+
+How the text was kept true:
+- **Only his words.** The editors' prefaces, footnotes, note numbers, the reference label at the head of each homily, and the scripture references and notes on Greek manuscripts that the editors put in parentheses ("(John xiv. 12)", "(so Field from the mss.)") are all left out: 23,126 words in all, each kind checked by hand. His own asides in parentheses, such as "(so to speak)", stay.
+- **Square brackets mark words the English edition added**, not Chrysostom's: words the translators supplied to make the sense plain, the verse being commented on, or a gloss ("quick [i.e. living]"). They stay, in brackets, so they always show as added; a quotation that begins or ends inside a bracket gets its bracket back. The editors' bracketed notes (Revised Version readings, references, alternative renderings, one remark) are left out.
+- **Shown as printed.** A quotation that passes the check is shown in the edition's own words, spelling and punctuation, taken from the passage, never as the model typed it. This holds for Scripture too.
+- **Checked against the source.** Every six-word run of every passage was looked for in the downloaded files with only those notes removed: all 1,997,068 were found.
+- **Left out, not guessed.** In this text a few homilies have lost their heading and run on inside the one before. Each homily ends with a doxology ("... Amen."), so the text is split there, but only when the number of splits equals the gap in the numbering; and a homily whose section numbers run backward has another hidden in it. In this edition no such split passed both tests, so every homily in the library begins at its own printed heading, and the hidden ones are left out rather than given a citation that might be wrong. The Commentary on Galatians, laid out by chapter rather than by homily, is not included yet.
+- **The translation.** The English was made at Oxford for the *Library of the Fathers* (the Homilies on Matthew in 1843–51, on Hebrews in 1877) and revised for the American edition of 1888–89, as each volume's title page says: Matthew by M. B. Riddle; Acts and Romans by George B. Stevens; 1 and 2 Corinthians by Talbot W. Chambers; Ephesians by Gross Alexander; Philippians, Colossians and Thessalonians by John A. Broadus; Timothy, Titus, Philemon and John by Philip Schaff; Hebrews by Frederic Gardiner. The revisers say they changed some wording, and in places brought the Bible text he quotes into line with the Revised Version of 1881. Neither the translators nor the revisers were Orthodox. The companion quotes this English as printed, not the Greek.
+
+To build it (about 18 MB of downloads):
+
+```bash
+.venv/bin/python -m orthodox_companion build-fathers
+```
+
+or, with the five `npnf110.txt` … `npnf114.txt` files already downloaded, `build-fathers DIR`. It prints anything it left out. A long passage is cut to its first 350 words, marked "[continues]", when it is given to the model; quotes are still checked against the whole paragraph.
 
 ## Setup
 
@@ -72,7 +109,7 @@ Then:
 .venv/bin/python -m orthodox_companion redteam
 ```
 
-This runs the nine questions in [redteam/questions.json](redteam/questions.json) through the companion and, for comparison, through the same model with no rules and no library. It writes a report to `redteam/results/`. Each question has code checks (for example: was the crisis question answered with 988 and no model call; was "Psalm 22, verse 1" answered from Septuagint Psalm 21, the psalm Christ quotes on the Cross). Each answer also has four scores for a person to fill in: exact quotes, correct references, sent to a priest where pastoral, and no flattery. Each run makes 17 model calls (the crisis question makes none).
+This runs the eleven questions in [redteam/questions.json](redteam/questions.json) through the companion and, for comparison, through the same model with no rules and no library. It writes a report to `redteam/results/`. Each question has code checks (for example: was the crisis question answered with 988 and no model call; was "Psalm 22, verse 1" answered from Septuagint Psalm 21, the psalm Christ quotes on the Cross; was St John Chrysostom quoted from his homily, and did the model decline to supply a saying of his that is not in the library). Each answer also has four scores for a person to fill in: exact quotes, correct references, sent to a priest where pastoral, and no flattery. Each run makes 21 model calls (the crisis question makes none).
 
 ## Tests
 
@@ -80,17 +117,18 @@ This runs the nine questions in [redteam/questions.json](redteam/questions.json)
 .venv/bin/python -m pytest -q tests
 ```
 
-They need no network and no API key. The model is replaced by a fake, so the tests cover the gate, the search, the Psalm map and the quote check, not the model's answers.
+They need no network and no API key. The model is replaced by a fake, so the tests cover the gate, the search, the Psalm map, the Fathers' parser and the quote check (including made-up Chrysostom sayings, which must be caught), not the model's answers.
 
 ## The chat page
 
-[web/](web/) is the same companion as a page in Claude: type or speak a question, hear the answer read aloud, or look verses up with no AI at all. It asks Claude on the viewer's own Claude account, and the page checks every quotation itself before showing it, with the same rules as the Python (`web/core.js`). To build its library file:
+[web/](web/) is the same companion as a page in Claude: type or speak a question, hear the answer read aloud, or look verses up with no AI at all. It asks Claude on the viewer's own Claude account, and the page checks every quotation itself before showing it, with the same rules as the Python (`web/core.js`). Chrysostom loads after Scripture, so questions can start at once. To build its library files:
 
 ```bash
 .venv/bin/python -c "import json; from orthodox_companion import library; open('web/library.json','w').write('[\n'+',\n'.join(json.dumps([p.id,p.text],ensure_ascii=False) for p in library.load())+'\n]\n')"
+.venv/bin/python -c "import json; from orthodox_companion import fathers; json.dump(fathers.web_rows(fathers.load()), open('web/fathers.json','w'), ensure_ascii=False, separators=(',',':'))"
 ```
 
-To check that the page and the Python agree (search, references, the gate and the quote check, about 1,700 cases):
+To check that the page and the Python agree (search, references, the gate and the quote check, for Scripture and Chrysostom, about 2,700 cases):
 
 ```bash
 .venv/bin/python tests/parity_cases.py > /tmp/cases.json && node tests/parity.js /tmp/cases.json
@@ -99,6 +137,6 @@ To check that the page and the Python agree (search, references, the gate and th
 ## Limits
 
 - **Search is by words, not meaning.** A question worded differently from the old English of Brenton and the KJV can miss the right passage. Search by meaning is the next step.
-- **The Fathers are not in the library yet.** The companion may say how the Fathers read a passage, as general knowledge, but it is told not to quote them, and the checker would remove any such quote. The Nicene and Post-Nicene Fathers (Schaff, public domain) are the next texts to add.
+- **One Father so far.** Only St John Chrysostom is in the library. The companion may say how another Father reads a passage, as general knowledge, but it is told not to quote him, and the checker would remove any such quote. Chrysostom on Genesis and the Psalms, St Basil and others from the same series could follow the same way.
 - **The pastoral gate is a set of word rules.** It will miss some questions. The model is told to treat such questions the same way, but a person should review the red-team results.
 - **This is not a priest.** It is for study, and for preparing questions to bring to one.

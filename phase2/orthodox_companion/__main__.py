@@ -1,6 +1,8 @@
 """Command line.
 
   python -m orthodox_companion build-library        download the texts, build the library
+  python -m orthodox_companion build-fathers [DIR]  St John Chrysostom's homilies (DIR: the
+                                                    five .txt files, if already downloaded)
   python -m orthodox_companion ask "question"       ask one question
   python -m orthodox_companion search "words"       search the library (no model, free)
   python -m orthodox_companion redteam [--no-baseline]
@@ -9,13 +11,15 @@
 import argparse
 import sys
 
-from . import library, search
+from . import fathers, library, search
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="orthodox_companion")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("build-library")
+    bf = sub.add_parser("build-fathers")
+    bf.add_argument("dir", nargs="?")
     a = sub.add_parser("ask")
     a.add_argument("question")
     s = sub.add_parser("search")
@@ -31,7 +35,18 @@ def main(argv=None):
         print(f"Written to {library.LIBRARY_FILE}")
         return 0
 
+    if args.cmd == "build-fathers":
+        report = fathers.build(args.dir)
+        for line in report:
+            print(line)
+        got = fathers.counts(fathers.load())
+        print(f"{sum(len(v) for v in got.values())} of {sum(fathers.EXPECTED.values())} homilies; "
+              f"written to {fathers.FATHERS_FILE}")
+        return 0
+
     index = search.Index(library.load())
+    father_passages = fathers.load()
+    findex = search.Index(father_passages) if father_passages else None
 
     if args.cmd == "search":
         passages, notes = search.lookup(index, args.words)
@@ -39,11 +54,15 @@ def main(argv=None):
             print("Note:", n)
         for p in passages + index.search(args.words, args.k):
             print(f"{p.ref}: {p.text}")
+        if findex:
+            print("\nFrom the Fathers:")
+            for p in findex.search(args.words, 3):
+                print(f"{p.ref}: {p.text[:300]}{'…' if len(p.text) > 300 else ''}")
         return 0
 
     from .companion import Companion
 
-    comp = Companion(index)
+    comp = Companion(index, fathers=findex)
     if args.cmd == "ask":
         print(comp.ask(args.question).render())
         return 0

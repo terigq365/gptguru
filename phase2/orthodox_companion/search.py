@@ -34,6 +34,7 @@ class Index:
     def __init__(self, passages, k1: float = 1.4, b: float = 0.75):
         self.passages = passages
         self.by_id = {p.id: p for p in passages}
+        self.position = {p.id: i for i, p in enumerate(passages)}  # library order
         self.by_chapter = defaultdict(list)
         for p in passages:
             self.by_chapter[(p.book, p.chapter)].append(p)
@@ -134,3 +135,19 @@ def lookup(index: Index, question: str):
         if note and note not in notes:
             notes.append(note)
     return passages, notes
+
+
+class Library:
+    """Scripture and the Fathers, each searched on its own, checked together.
+
+    Quote checks and prose scrubbing see every passage (by_id, passages);
+    search and lookups stay separate so homilies never crowd out Scripture.
+    """
+
+    def __init__(self, scripture: Index, fathers: Index = None):
+        self.scripture = scripture
+        self.fathers = fathers
+        self.passages = scripture.passages + (fathers.passages if fathers else [])
+        self.by_id = {**scripture.by_id, **(fathers.by_id if fathers else {})}
+        self.position = {p.id: i for i, p in enumerate(self.passages)}
+
