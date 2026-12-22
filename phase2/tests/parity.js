@@ -53,5 +53,22 @@ if (cases.fathers) {
   cases.fathers.clip.forEach((c) => same("clip", core.clip(c.text), c.out));
 } else console.log("(no Fathers built: their cases skipped)");
 
+if (cases.councils) {
+  const c0 = JSON.parse(fs.readFileSync(path.join(web, "councils.json"), "utf8"));
+  const cidx = new core.Index(c0.rows, c0);
+  const fj = path.join(web, "fathers.json");
+  const fidx = fs.existsSync(fj) ? (() => { const f = JSON.parse(fs.readFileSync(fj, "utf8")); return new core.Index(f.rows, f); })() : null;
+  const lib = new core.Library(idx, fidx, cidx);
+  cases.councils.search.forEach((c) => same("councils search " + c.q, cidx.search(c.q, 4).map((p) => p.id), c.ids));
+  cases.councils.quotes.forEach((c) => {
+    const r = core.checkQuote(lib, c.ids, c.text);
+    same("councils quote " + c.ids + " " + c.text.slice(0, 40), { ok: r.ok, ref: r.ref, shown: r.text }, { ok: c.ok, ref: c.ref, shown: c.shown });
+  });
+  cases.councils.scrub.forEach((c) => {
+    const r = core.scrubProse(lib, c.prose);
+    same("councils scrub " + c.prose.slice(0, 30), { out: r.text, removed: r.removed }, { out: c.out, removed: c.removed });
+  });
+} else console.log("(no definitions built: their cases skipped)");
+
 console.log(`${total - fails}/${total} agree` + (fails ? ` (${fails} differ)` : ""));
 process.exit(fails ? 1 : 0);

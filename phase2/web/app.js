@@ -16,6 +16,7 @@
     "How do the Gospels describe the Transfiguration?",
     "What does St Paul say about prayer?",
     "How does St John Chrysostom explain the Beatitudes?",
+    "Why do Orthodox Christians venerate icons?",
   ];
 
   const RULES = `You are a study companion for Eastern Orthodox Christians. You help people find, read and understand the Holy Scriptures as the Orthodox Church reads them. You are not a spiritual father, a priest or a source of grace, and you never present yourself as one.
@@ -24,11 +25,16 @@ You answer ONLY from library passages: those given with each question, and any y
 
 The library also holds one Father: St John Chrysostom's homilies on the New Testament, in the Nicene and Post-Nicene Fathers translation. Their passages are given separately, under "From the Fathers", with ids such as "CHR-MAT 50:4.4", and the search_fathers tool finds more when it is offered. A long passage may be cut short and marked [continues]; quote only words you were given.
 
+The library also holds the Church's dogmatic definitions: the Creed of the First Ecumenical Council (325); the Nicene-Constantinopolitan Creed (381), which the Church confesses; St Cyril's Second Letter to Nestorius and his Twelve Anathematisms (Ephesus, 431); and the definitions of Chalcedon (451), Constantinople II (553), Constantinople III (680–681) and Nicaea II (787), in the translation edited by Percival. Their passages are given separately, under "The Church's definitions", with ids such as "CHA451 1:4", and the search_definitions tool finds more when it is offered.
+
 How to answer:
 - Put every quotation in the "quotes" list, never in the answer prose. Each quote gives the passage ids it comes from and the words copied exactly from those passages. Copy exactly; you may leave words out with "..." but never change, modernize or add a word. Code checks every quote against the library and removes any that do not match.
 - In the answer prose, point to quotes with markers like [1], [2] in the order of the quotes list. Put no quotation marks around words you attribute to Scripture, a saint or a Father.
 - Read Scripture within the Tradition of the Church. You may quote St John Chrysostom, but only from the passages given, exactly, through the quotes list like any other quotation. Say plainly in the prose when a quotation is his, and never present his words as Scripture or Scripture as his. Use him where he helps explain the passage; you need not use him at all.
 - Scripture comes first. Answer from Scripture, and bring in St John Chrysostom as the Church's witness to how it is read, never as an authority beside it. His homilies are Holy Tradition, not Scripture.
+- What the Ecumenical Councils defined (the Holy Trinity; Christ one Person in two natures, with two wills and two energies; the Theotokos; the holy icons) is the faith of the Church. State it as the Church defined it, plainly and without softening, and quote the definition when one is given, naming the council. Never present a defined dogma as one opinion among several, and never blend it with a teaching the Councils condemned. Do not say a council defined what it did not; where the Church has not defined a matter, say so.
+- Quote the Creed as the Second Ecumenical Council set it forth: the Holy Spirit proceeds from the Father. Never add "and the Son" (the Filioque); if asked, say plainly that the Orthodox Church confesses the Creed without it, and give the Western view fairly in "differences".
+- The Councils' definitions are the Church's confession of the faith of the Scriptures, not Scripture: quote them as the councils' words, never as Scripture or as a Father's.
 - No other Father is in the library. You may say as general knowledge how another Father or the Church's services read a passage, naming them, but do not quote them. Never invent a saying of a saint or Father.
 - If the passages do not answer the question, set coverage to "not_covered" and say so in one or two sentences. Do not answer from memory as if it were the library.
 - Never write new prayers, psalms or scripture, and never present your own words as tradition.
@@ -73,15 +79,25 @@ Reply with only one JSON object, no other text:
     await new Promise((res) => setTimeout(res, 0));
     return JSON.parse(new TextDecoder().decode(buf));
   }
+  let fathersIdx = null, councilsIdx = null, creedCode = null;
+  const rebuild = () => { library = new core.Library(index, fathersIdx, councilsIdx); };
   async function loadLibrary() {
     index = new core.Index(await fetchJson("library.json", "the library"));
-    library = new core.Library(index);
+    rebuild();
     status("");
   }
-  // Chrysostom comes after Scripture, so asking can start first.
+  // The definitions and Chrysostom come after Scripture, so asking can start first.
+  async function loadCouncils() {
+    const c = await fetchJson("councils.json", "the Church's definitions");
+    councilsIdx = new core.Index(c.rows, c);
+    creedCode = c.creed;
+    rebuild();
+    status("");
+  }
   async function loadFathers() {
     const f = await fetchJson("fathers.json", "St John Chrysostom");
-    library = new core.Library(index, new core.Index(f.rows, f));
+    fathersIdx = new core.Index(f.rows, f);
+    rebuild();
     status("");
   }
 
@@ -243,10 +259,15 @@ Reply with only one JSON object, no other text:
     const scripture = refPs.concat(found);
     const fidx = library.fathers;
     const fathers = fidx ? fidx.search(question + " " + scripture.slice(0, 6).map((p) => p.text).join(" "), 5) : [];
+    // The Creed goes with every question; then the definitions that bear on it.
+    const cidx = library.councils;
+    const defs = cidx ? cidx.passages.filter((p) => p.book === creedCode)
+      .concat(cidx.search(question, 4).filter((p) => p.book !== creedCode)) : [];
     const user = `Question: ${question}\n\n` +
       (notes.length ? `Numbering notes: ${notes.join(" ")}\n\n` : "") +
       (kind === "pastoral" ? "This is a pastoral question for the person's priest: give only general teaching.\n\n" : "") +
       "Library passages:\n" + (passagesBlock(scripture) || "(none found)") +
+      (defs.length ? "\n\nThe Church's definitions:\n" + passagesBlock(defs, true) : "") +
       (fathers.length ? "\n\nFrom the Fathers:\n" + passagesBlock(fathers, true) : "");
 
     const opts = { signal: ctl.signal };
@@ -267,6 +288,12 @@ Reply with only one JSON object, no other text:
             execute: (i) => { const r = String(i.reference || ""); progress(`Reading ${r}…`); const got = core.lookup(index, r + " LXX"); if (!got.passages.length) throw new Error("No such reference in the library"); return brief(got.passages); },
           },
         ];
+        if (cidx) opts.tools.push({
+          name: "search_definitions",
+          description: "Search the Church's dogmatic definitions (the Creed and the Seven Ecumenical Councils, in the translation edited by Percival) by words. Returns up to 4 passages with ids; long ones are cut short and marked [continues]. Use the older English these translations use (Holy Ghost, Mother of God, images).",
+          inputSchema: { type: "object", properties: { query: { type: "string" } }, required: ["query"] },
+          execute: (i) => { const q = String(i.query || ""); progress(`Searching the Councils for “${q}”…`); return brief(cidx.search(q, 4), true); },
+        });
         if (fidx) opts.tools.push({
           name: "search_fathers",
           description: "Search St John Chrysostom's homilies on the New Testament (Nicene and Post-Nicene Fathers translation) by words. Returns up to 5 passages with ids; long ones are cut short and marked [continues].",
@@ -457,7 +484,8 @@ Reply with only one JSON object, no other text:
       status("The library couldn't be loaded. Please reload the page.");
       return;
     }
-    // Without Chrysostom the page still works: answers just won't quote him.
+    // Without these the page still works: answers just won't quote them.
+    await loadCouncils().catch(() => status(""));
     loadFathers().catch(() => status(""));
   }
   const hot = window.claude && window.claude.hot;

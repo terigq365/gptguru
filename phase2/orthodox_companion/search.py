@@ -138,16 +138,18 @@ def lookup(index: Index, question: str):
 
 
 class Library:
-    """Scripture and the Fathers, each searched on its own, checked together.
+    """Scripture, the Fathers and the Councils, each searched on its own, checked together.
 
     Quote checks and prose scrubbing see every passage (by_id, passages);
     search and lookups stay separate so homilies never crowd out Scripture.
     """
 
-    def __init__(self, scripture: Index, fathers: Index = None):
+    def __init__(self, scripture: Index, fathers: Index = None, councils: Index = None):
         self.scripture = scripture
         self.fathers = fathers
-        self.passages = scripture.passages + (fathers.passages if fathers else [])
-        self.by_id = {**scripture.by_id, **(fathers.by_id if fathers else {})}
+        self.councils = councils
+        parts = [scripture] + [x for x in (fathers, councils) if x]
+        self.passages = [p for x in parts for p in x.passages]
+        self.by_id = {p.id: p for p in self.passages}
         self.position = {p.id: i for i, p in enumerate(self.passages)}
 

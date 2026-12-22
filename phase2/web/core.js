@@ -54,6 +54,14 @@
       var id = row[0], text = row[1];
       var m = /^(\S+) (\d+):(\S+)$/.exec(id);
       var book = m[1];
+      if (meta && meta.titles) {
+        // The Church's definitions: a numbered anathema is cited by its number.
+        return {
+          id: id, book: book, chapter: +m[2], verse: m[3], text: text, council: true,
+          ref: meta.titles[book] + (meta.numbered[book] ? " " + m[3] : ""),
+          source: meta.source,
+        };
+      }
       if (meta) {
         var section = +m[3].split(".")[0];
         return {
@@ -254,8 +262,8 @@
       var found = ids.filter(function (i) { return index.byId[i]; }).map(function (i) { return index.byId[i]; });
       if (!found.length || found.length !== ids.length) return { ref: ids.join(", "), text: text, ok: false, reason: "the cited passage is not in the library" };
       var kinds = {}, books = {};
-      found.forEach(function (p) { kinds[!!p.father] = 1; books[p.book] = 1; });
-      // One quotation comes from one place: never Scripture and a homily run together, never two books.
+      found.forEach(function (p) { kinds[p.council ? "c" : p.father ? "f" : "s"] = 1; books[p.book] = 1; });
+      // One quotation comes from one place: never Scripture, a homily and a council run together, never two books.
       if (Object.keys(kinds).length > 1 || Object.keys(books).length > 1)
         return { ref: ids.join(", "), text: text, ok: false, reason: "a quotation must come from one passage" };
       // A run must be passages that stand together, in order: "John 1:1-16" must
@@ -265,7 +273,7 @@
           return { ref: ids.join(", "), text: text, ok: false, reason: "the cited passages are not one continuous run" };
       var first = found[0], last = found[found.length - 1], ref;
       if (found.length === 1 || first.ref === last.ref) ref = first.ref;
-      else if (first.father) ref = first.ref + "\u2013" + last.ref.split(" ").pop();
+      else if (first.father || first.council) ref = first.ref + "\u2013" + last.ref.split(" ").pop();
       else if (first.chapter === last.chapter) ref = first.ref + "\u2013" + last.verse;
       else ref = first.ref + "\u2013" + last.chapter + ":" + last.verse;
       var joined = found.map(function (p) { return p.text; }).join(" ");
@@ -311,10 +319,11 @@
     }
 
     // Scripture and the Fathers: searched apart, checked together.
-    function Library(scripture, fathers) {
+    function Library(scripture, fathers, councils) {
       this.scripture = scripture;
       this.fathers = fathers || null;
-      this.passages = fathers ? scripture.passages.concat(fathers.passages) : scripture.passages;
+      this.councils = councils || null;
+      this.passages = [scripture, fathers, councils].filter(Boolean).reduce(function (a, x) { return a.concat(x.passages); }, []);
       var byId = {};
       this.passages.forEach(function (p) { byId[p.id] = p; });
       this.byId = byId;

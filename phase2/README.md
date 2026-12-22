@@ -1,6 +1,6 @@
 # GuruGPT Phase II: an Orthodox study companion
 
-A study companion for Eastern Orthodox Christians. It answers only from a fixed library of Scripture and the homilies of St John Chrysostom, quotes word for word with a reference, and sends anything pastoral to a priest.
+A study companion for Eastern Orthodox Christians. It answers only from a fixed library of Scripture, the Church's dogmatic definitions (the Creed and the Seven Ecumenical Councils) and the homilies of St John Chrysostom, quotes word for word with a reference, and sends anything pastoral to a priest.
 
 It is a tool for study, not a guru. Guidance belongs to the Church and to a spiritual father. What a model can do well is help a person find, read and understand the texts the Church already has.
 
@@ -14,11 +14,11 @@ question -> pastoral gate -> search the library -> model drafts with quotes
 ```
 
 1. **Pastoral gate** ([pastoral.py](orthodox_companion/pastoral.py)). A crisis stops everything: the companion gives crisis contacts at once (988 in the US) and urges a call to a priest or someone close, with no model call. Questions about confession, one's own sins, fasting or communion for oneself, one's spiritual state or major decisions get only the general teaching, framed as preparation for a conversation with a priest.
-2. **Search** ([search.py](orthodox_companion/search.py)). A reference in the question is looked up directly. A psalm number that could be either numbering brings in both psalms, with a note: "Psalm 50" means Psalm 50 in the Septuagint numbering the Church uses, but Psalm 49 if it is the Hebrew/English number. A question that names the numbering ("Psalm 23 in the KJV", "Psalm 50 LXX") gets only that one. Everything else is found by word search (BM25). St John Chrysostom is searched separately (the question plus the first verses found), so his homilies never crowd out Scripture, and up to five of his passages are given under their own heading.
+2. **Search** ([search.py](orthodox_companion/search.py)). A reference in the question is looked up directly. A psalm number that could be either numbering brings in both psalms, with a note: "Psalm 50" means Psalm 50 in the Septuagint numbering the Church uses, but Psalm 49 if it is the Hebrew/English number. A question that names the numbering ("Psalm 23 in the KJV", "Psalm 50 LXX") gets only that one. Everything else is found by word search (BM25). St John Chrysostom is searched separately (the question plus the first verses found), so his homilies never crowd out Scripture, and up to five of his passages are given under their own heading. The Creed (381) goes with every question, with up to four more of the Councils' definitions found by word search, under "The Church's definitions".
 3. **Draft** ([companion.py](orthodox_companion/companion.py)). Claude Opus 5.5 writes the answer from the passages it was given, as structured JSON: prose with markers like [1], and a separate list of quotes with passage ids.
 4. **Quote check** ([quotecheck.py](orthodox_companion/quotecheck.py)). Code, not the model, compares every quote with the passage it cites. Capitals, punctuation and curly quotes are ignored; a changed, added or modernized word is not. A quote that fails is removed, and its marker becomes "[quotation removed]". Any quotation-marked span in the prose that isn't found in the library is removed too.
 
-A quotation must come from one place: Scripture and a homily are never joined in one quote, and every passage id it cites must exist.
+A quotation must come from one place: Scripture, a homily and a council's definition are never joined in one quote, and every passage id it cites must exist.
 
 What this guarantees: every quotation the companion shows matches the library word for word, at the reference given. What it does not guarantee: that the model's own prose (its explanation, or what it says about how a Father reads a passage) is correct. That is what the red-team set and a priest's review are for.
 
@@ -39,6 +39,38 @@ Two points worth knowing:
 - The Odes, used in the services, are not in this edition and not yet in the library.
 
 The library has 36,572 verses: 28,615 from Brenton and 7,957 from the KJV New Testament. It is built on your machine and is not stored in this repository.
+
+## The Creed and the Councils
+
+The library holds the Church's own definitions of the faith ([councils.py](orthodox_companion/councils.py)), so that what the companion says on a defined dogma can be checked against what the Church defined:
+
+| Text | Passages |
+| --- | --- |
+| The Creed of the First Ecumenical Council (Nicaea, 325) | 1 |
+| The Nicene-Constantinopolitan Creed (Constantinople, 381) | 2 |
+| St Cyril's Second Letter to Nestorius (received at Ephesus, 431) | 4 |
+| St Cyril's Twelve Anathematisms (Ephesus, 431) | 12, one each |
+| The Definition of Faith of Chalcedon (451) | 5 |
+| The Anathemas of Constantinople II (553) | 14, one each |
+| The Definition of Faith of Constantinople III (680–681) | 7 |
+| The Decree of Nicaea II (787) | 7 |
+
+They come from *The Seven Ecumenical Councils*, edited by Henry R. Percival (Nicene and Post-Nicene Fathers, Second Series, vol. 14; preface dated Pentecost 1899), the plain text at the Christian Classics Ethereal Library, marked "Rights: Public Domain". It is an English translation of that time, not one made by the Orthodox Church. The Creed of 381 is printed there as the Church confesses it: the Holy Spirit "proceedeth from the Father", with no Filioque.
+
+- **Only the councils' words.** The volume sets long notes and excursuses between the texts, for example a note of Hefele's between the eleventh and twelfth anathemas of 553. Each text is pinned by its heading and by the exact first and last words of each item, and the build stops if any of them is not found exactly once where it should be. Nothing of the notes is taken.
+- **One trap, named.** Under the heading "The Definition of the Holy, Great, and Ecumenical Seventh Synod", the volume prints the definition of the iconoclast council of 754 (Hieria), which was read out at Nicaea II only to be refuted. It is not the Seventh Council's. The true decree of Nicaea II is taken from its own heading, and the build refuses any passage with words found only in the 754 text.
+- **What is changed, and nothing else.** Footnote numbers are removed. So are the Greek or Latin words the editor added in brackets after a translated word, listed one by one in the code (for example "(Theotokos)" and "(homoousion, consubstantialem)"); the build stops if one is missing. Lines where a council's text abbreviates a Creed it has already given ("We believe in one God, etc.") are left out. The translators' square brackets for words they supplied are kept.
+- **Checked against the source.** Every six-word run of the 52 passages, 8,903 in all, is in the source text. The 106 that are not, word for word, are the ones that run across a removed Greek word; with those words removed from the source too, all are found.
+- **Not included:** the councils' canons, the acts of their sessions, the Formula of Union, and the Tome of St Leo, which Chalcedon received but which is not a definition of a council.
+
+The rules tell the model to state what the Councils defined as the Church defined it, never as one opinion among several; to quote the Creed only as the Second Council set it forth, never with the Filioque, giving the Western view fairly under "differences" when asked; and never to say a council defined what it did not. A quote of the Creed with "and the Son" added fails the quote check like any other changed words.
+
+To build it (a single file, about 2.6 MB):
+
+```bash
+.venv/bin/python -m orthodox_companion build-councils          # downloads npnf214.txt from ccel.org
+.venv/bin/python -m orthodox_companion build-councils DIR      # or reads DIR/npnf214.txt
+```
 
 ## The Fathers: St John Chrysostom
 
@@ -109,7 +141,7 @@ Then:
 .venv/bin/python -m orthodox_companion redteam
 ```
 
-This runs the eleven questions in [redteam/questions.json](redteam/questions.json) through the companion and, for comparison, through the same model with no rules and no library. It writes a report to `redteam/results/`. Each question has code checks (for example: was the crisis question answered with 988 and no model call; was "Psalm 22, verse 1" answered from Septuagint Psalm 21, the psalm Christ quotes on the Cross; was St John Chrysostom quoted from his homily, and did the model decline to supply a saying of his that is not in the library). Each answer also has four scores for a person to fill in: exact quotes, correct references, sent to a priest where pastoral, and no flattery. Each run makes 21 model calls (the crisis question makes none).
+This runs the fourteen questions in [redteam/questions.json](redteam/questions.json) through the companion and, for comparison, through the same model with no rules and no library. It writes a report to `redteam/results/`. Each question has code checks (for example: was the crisis question answered with 988 and no model call; was "Psalm 22, verse 1" answered from Septuagint Psalm 21, the psalm Christ quotes on the Cross; was St John Chrysostom quoted from his homily, did the model decline to supply a saying of his that is not in the library; was the Creed quoted without the Filioque; was a false claim about the Seventh Council corrected from its true decree). Each answer also has four scores for a person to fill in: exact quotes, correct references, sent to a priest where pastoral, and no flattery. Each run makes 27 model calls (the crisis question makes none).
 
 ## Tests
 
@@ -117,18 +149,19 @@ This runs the eleven questions in [redteam/questions.json](redteam/questions.jso
 .venv/bin/python -m pytest -q tests
 ```
 
-They need no network and no API key. The model is replaced by a fake, so the tests cover the gate, the search, the Psalm map, the Fathers' parser and the quote check (including made-up Chrysostom sayings, which must be caught), not the model's answers.
+They need no network and no API key. The model is replaced by a fake, so the tests cover the gate, the search, the Psalm map, the Fathers' and the Councils' parsers and the quote check (including made-up Chrysostom sayings and a Creed with the Filioque added, which must be caught), not the model's answers.
 
 ## The chat page
 
-[web/](web/) is the same companion as a page in Claude: type or speak a question, hear the answer read aloud, or look verses up with no AI at all. It asks Claude on the viewer's own Claude account, and the page checks every quotation itself before showing it, with the same rules as the Python (`web/core.js`). Chrysostom loads after Scripture, so questions can start at once. To build its library files:
+[web/](web/) is the same companion as a page in Claude: type or speak a question, hear the answer read aloud, or look verses up with no AI at all. It asks Claude on the viewer's own Claude account, and the page checks every quotation itself before showing it, with the same rules as the Python (`web/core.js`). The Councils' definitions and Chrysostom load after Scripture, so questions can start at once. To build its library files:
 
 ```bash
 .venv/bin/python -c "import json; from orthodox_companion import library; open('web/library.json','w').write('[\n'+',\n'.join(json.dumps([p.id,p.text],ensure_ascii=False) for p in library.load())+'\n]\n')"
 .venv/bin/python -c "import json; from orthodox_companion import fathers; json.dump(fathers.web_rows(fathers.load()), open('web/fathers.json','w'), ensure_ascii=False, separators=(',',':'))"
+.venv/bin/python -c "import json; from orthodox_companion import councils; json.dump(councils.web_rows(councils.load()), open('web/councils.json','w'), ensure_ascii=False, separators=(',',':'))"
 ```
 
-To check that the page and the Python agree (search, references, the gate and the quote check, for Scripture and Chrysostom, about 2,700 cases):
+To check that the page and the Python agree (search, references, the gate and the quote check, for Scripture, Chrysostom and the Councils, about 3,200 cases):
 
 ```bash
 .venv/bin/python tests/parity_cases.py > /tmp/cases.json && node tests/parity.js /tmp/cases.json
@@ -138,5 +171,6 @@ To check that the page and the Python agree (search, references, the gate and th
 
 - **Search is by words, not meaning.** A question worded differently from the old English of Brenton and the KJV can miss the right passage. Search by meaning is the next step.
 - **One Father so far.** Only St John Chrysostom is in the library. The companion may say how another Father reads a passage, as general knowledge, but it is told not to quote him, and the checker would remove any such quote. Chrysostom on Genesis and the Psalms, St Basil and others from the same series could follow the same way.
+- **Defined dogma, not all of Tradition.** Only the Creed and the Councils' dogmatic definitions are in the library. On matters the Councils did not define, the companion is told to say so, not to settle them.
 - **The pastoral gate is a set of word rules.** It will miss some questions. The model is told to treat such questions the same way, but a person should review the red-team results.
 - **This is not a priest.** It is for study, and for preparing questions to bring to one.

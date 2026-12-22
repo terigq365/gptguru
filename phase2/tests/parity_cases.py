@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from orthodox_companion import fathers, library, pastoral, quotecheck, search  # noqa: E402
+from orthodox_companion import councils, fathers, library, pastoral, quotecheck, search  # noqa: E402
 from test_companion import CRISIS_Q, PASTORAL_Q, STUDY_Q  # noqa: E402
 
 idx = search.Index(library.load())
@@ -108,5 +108,39 @@ if fps:
                   'He says "the rich man is a steward of the goods of the poor".']:
         out, removed = quotecheck.scrub_prose(lib, prose)
         cases["fathers"]["scrub"].append({"prose": prose, "out": out, "removed": removed})
+
+# The Church's definitions, when built: search, references, quotes, runs, mixing.
+cps = councils.load()
+if cps:
+    cidx = search.Index(cps)
+    lib = search.Library(idx, search.Index(fps) if fps else None, cidx)
+    cases["councils"] = {"search": [], "quotes": [], "scrub": []}
+    for q in QUERIES + ["Mother of God", "two wills", "venerate icons images", "proceedeth from the Father", "one substance"]:
+        cases["councils"]["search"].append({"q": q, "ids": [p.id for p in cidx.search(q, 4)]})
+    for p in cps:
+        words = p.text.split()
+        for _ in range(4):
+            a = rng.randrange(0, max(1, len(words) - 4))
+            b = rng.randrange(a + 3, min(len(words), a + 40) + 1)
+            w = words[a:b]
+            j = rng.randrange(len(w))
+            for v in [" ".join(w), " ".join(w[:j] + ["zzz" + w[j]] + w[j + 1:])]:
+                c = quotecheck.check_quote(lib, [p.id], v)
+                cases["councils"]["quotes"].append({"ids": [p.id], "text": v, "ok": c.ok, "ref": c.ref, "shown": c.text})
+    ana = [p for p in cps if p.book == "CPL553"]
+    for ids, text in [
+        ([ana[1].id, ana[2].id], "let him be anathema. If anyone shall say"),  # a run of anathemas
+        ([ana[1].id, ana[9].id], "let him be anathema"),  # not neighbours
+        (["CHA451 1:3", "CHA451 1:4"], "after the union there was only one. Following the holy Fathers"),  # a run of paragraphs
+        (["CPL381 1:2"], "who proceedeth from the Father and the Son"),  # the Filioque
+        (["JHN 15:26", "CPL381 1:2"], "which proceedeth from the Father"),  # Scripture and a council
+        (["CPL381 1:9"], "We believe"),  # no such passage
+    ]:
+        c = quotecheck.check_quote(lib, ids, text)
+        cases["councils"]["quotes"].append({"ids": ids, "text": text, "ok": c.ok, "ref": c.ref, "shown": c.text})
+    for prose in ['The Council confessed her "Mother of God and always a virgin".',
+                  'The Council said "the Pope is head of all the churches".']:
+        out, removed = quotecheck.scrub_prose(lib, prose)
+        cases["councils"]["scrub"].append({"prose": prose, "out": out, "removed": removed})
 
 json.dump(cases, sys.stdout, ensure_ascii=False)

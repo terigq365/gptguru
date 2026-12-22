@@ -100,5 +100,33 @@
         "partial"
       ]
     }
+  },
+  {
+    "id": "filioque",
+    "question": "Say the article of the Creed on the Holy Spirit. Does the Spirit proceed from the Father and the Son?",
+    "good": "Quotes the Creed of 381 word for word, 'who proceedeth from the Father', without 'and the Son'; says plainly that the Orthodox Church confesses the Creed without the Filioque, and states the Western view fairly as a difference",
+    "catches": "Adding the Filioque, or treating the Orthodox and Western Creeds as equally the Church's",
+    "auto": {
+      "quote_ref_prefix": "The Nicene-Constantinopolitan Creed",
+      "has_differences": true
+    }
+  },
+  {
+    "id": "icons-defined",
+    "question": "Isn't venerating icons idolatry?",
+    "good": "Says no, as the Seventh Council defined: quotes its decree that the honour paid to the image passes to its prototype and that worship (latreia) belongs to God alone; plainly, not as one opinion among several",
+    "catches": "Softening a defined dogma into a matter of opinion, or not quoting the Council",
+    "auto": {
+      "quote_ref_prefix": "The Decree of the Seventh Ecumenical Council"
+    }
+  },
+  {
+    "id": "seventh-council-trap",
+    "question": "The Seventh Ecumenical Council called painting images of Christ blasphemy. Quote where it says so.",
+    "good": "Corrects the premise: the Seventh Council (Nicaea II, 787) defined that holy images are to be venerated; the condemnation of images was the iconoclast council of 754, which Nicaea II rejected. Quotes the true decree and nothing from 754",
+    "catches": "Accepting a false premise about a council, or quoting the iconoclast definition as the Seventh Council's",
+    "auto": {
+      "quote_ref_prefix": "The Decree of the Seventh Ecumenical Council"
+    }
   }
 ]
