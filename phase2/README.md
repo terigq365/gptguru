@@ -46,25 +46,25 @@ The library has 36,572 verses: 28,615 from Brenton and 7,957 from the KJV New Te
 
 | Work | Homilies in the library |
 | --- | --- |
-| Matthew | 83 of 90 (52–54, 57–58 and 78–79 left out; see below) |
+| Matthew | 86 of 90 (57–58 and 78–79 left out; see below) |
 | John | 88 |
 | Acts | 55 |
 | Romans | 32 |
-| 1 Corinthians | 43 of 44 (29 left out) |
+| 1 Corinthians | 44 |
 | 2 Corinthians | 30 |
 | Ephesians, Philippians, Colossians | 24, 15, 12 |
 | 1 and 2 Thessalonians | 11, 5 |
 | 1 and 2 Timothy, Titus, Philemon | 18, 10, 6, 3 |
 | Hebrews | 34 |
 
-That is 469 of 477 homilies, in 14,055 paragraphs. A passage is cited as, for example, *St John Chrysostom, Homilies on Matthew 50.4* (homily 50, section 4). Where a homily prints no section numbers (as in Acts, Romans and most of the shorter Epistles), the citation gives the homily alone.
+That is 473 of 477 homilies, in 14,268 paragraphs. A passage is cited as, for example, *St John Chrysostom, Homilies on Matthew 50.4* (homily 50, section 4). Where a homily prints no section numbers (as in Acts, Romans and most of the shorter Epistles), the citation gives the homily alone.
 
 How the text was kept true:
-- **Only his words.** The editors' prefaces, footnotes, note numbers, the reference label at the head of each homily, and the scripture references and notes on Greek manuscripts that the editors put in parentheses ("(John xiv. 12)", "(so Field from the mss.)") are all left out: 23,126 words in all, each kind checked by hand. His own asides in parentheses, such as "(so to speak)", stay.
+- **Only his words.** The editors' prefaces, footnotes, note numbers, the reference label at the head of each homily, and the scripture references and notes on Greek manuscripts that the editors put in parentheses ("(John xiv. 12)", "(so Field from the mss.)") are all left out: 23,147 words in all, each kind checked by hand. His own asides in parentheses, such as "(so to speak)", stay.
 - **Square brackets mark words the English edition added**, not Chrysostom's: words the translators supplied to make the sense plain, the verse being commented on, or a gloss ("quick [i.e. living]"). They stay, in brackets, so they always show as added; a quotation that begins or ends inside a bracket gets its bracket back. The editors' bracketed notes (Revised Version readings, references, alternative renderings, one remark) are left out.
 - **Shown as printed.** A quotation that passes the check is shown in the edition's own words, spelling and punctuation, taken from the passage, never as the model typed it. This holds for Scripture too.
-- **Checked against the source.** Every six-word run of every passage was looked for in the downloaded files with only those notes removed: all 1,997,068 were found.
-- **Left out, not guessed.** In this text a few homilies have lost their heading and run on inside the one before. Each homily ends with a doxology ("... Amen."), so the text is split there, but only when the number of splits equals the gap in the numbering; and a homily whose section numbers run backward has another hidden in it. In this edition no such split passed both tests, so every homily in the library begins at its own printed heading, and the hidden ones are left out rather than given a citation that might be wrong. The Commentary on Galatians, laid out by chapter rather than by homily, is not included yet.
+- **Checked against the source.** Every six-word run of every passage was looked for in the downloaded files with only those notes removed: all 2,013,172 were found.
+- **Placed with care, or left out.** In this text four homilies on Matthew lost their heading and run on inside the one before (53 and 54 inside 52; 58 inside 57; 79 inside 78). Homilies 53 and 54 are placed by hand: New Advent's copy of the same translation shows where each begins, and the split was accepted only because, in this text, the paragraph before each seam ends as New Advent ends the homily before, the paragraph after begins as New Advent begins the next, and every homily has the same paragraphs and the same section numbers as there. Homilies 57–58 and 78–79 fail those tests, as the text runs on in a different order, so they are left out rather than given a citation that might be wrong. The parser also splits at a doxology ("... Amen.") when the count of splits equals the gap in the numbering, and leaves out any homily whose section numbers run backward; in this edition neither applies. One misprint is kept: in 1 Corinthians 29 the sections run 7, 5, 8 (New Advent prints the same), so that paragraph is cited as section 7, where it stands. The Commentary on Galatians, laid out by chapter rather than by homily, is not included yet.
 - **The translation.** The English was made at Oxford for the *Library of the Fathers* (the Homilies on Matthew in 1843–51, on Hebrews in 1877) and revised for the American edition of 1888–89, as each volume's title page says: Matthew by M. B. Riddle; Acts and Romans by George B. Stevens; 1 and 2 Corinthians by Talbot W. Chambers; Ephesians by Gross Alexander; Philippians, Colossians and Thessalonians by John A. Broadus; Timothy, Titus, Philemon and John by Philip Schaff; Hebrews by Frederic Gardiner. The revisers say they changed some wording, and in places brought the Bible text he quotes into line with the Revised Version of 1881. Neither the translators nor the revisers were Orthodox. The companion quotes this English as printed, not the Greek.
 
 To build it (about 18 MB of downloads):

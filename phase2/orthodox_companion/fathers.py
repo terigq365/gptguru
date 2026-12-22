@@ -88,6 +88,21 @@ class FatherPassage:
         return f"{FATHER}, {WORKS[self.book]} {where}"
 
 
+# Homilies that lost their heading in this text, placed by hand. Each seam is
+# the first words of the hidden homily's first paragraph after its verse line.
+# They were found with New Advent's copy of the same translation
+# (newadvent.org/fathers/2001NN.htm) and accepted only where, in this text,
+# the paragraph before the seam ends as New Advent ends the homily before, the
+# paragraph after begins as New Advent begins the next, and each homily has as
+# many paragraphs as New Advent gives it. Homilies on Matthew 57-58 and 78-79
+# fail these tests (the text runs on in a different order) and stay out.
+SEAMS = {
+    ("CHR-MAT", 52): [
+        (53, "Both above, when going to do this miracle, He first healed them"),
+        (54, "Wherefore hath he mentioned the founder of the city?"),
+    ],
+}
+
 _HEAD = re.compile(r"^\s*Homily ([IVXLC]+)\.(?:\s*\[\d+\])?\s*$")
 _RULE = re.compile(r"^\s*_{20,}\s*$")
 _NOTE_MARK = re.compile(r"\s*\[\d+\]")
@@ -159,6 +174,12 @@ def _paragraphs(lines: list) -> list:
     return out
 
 
+def _next_section(paras: list, p: str):
+    """The section number printed after paragraph p, or None."""
+    after = paras[paras.index(p) + 1 :]
+    return next((int(m.group(1)) for q in after for m in [_SECTION.match(q)] if m), None)
+
+
 def parse_volume(text: str, vol: str, report: list) -> list:
     """Passages of one volume. Problems found are added to report."""
     works = VOLUMES[vol]
@@ -179,7 +200,17 @@ def parse_volume(text: str, vol: str, report: list) -> list:
         paras = _paragraphs(lines[i + 1 : stop])
         code = works[w][0]
         gap = n - prev - 1  # homilies with no heading, hidden in the one before
-        if gap and homilies:
+        seams = SEAMS.get((code, prev), []) if homilies else []
+        if gap and seams and [h for h, _ in seams] == list(range(prev + 1, n)):
+            last_code, last_n, last_paras = homilies.pop()
+            cuts = [[i for i, p in enumerate(last_paras) if p.startswith(start)] for _, start in seams]
+            if all(len(c) == 1 for c in cuts) and [c[0] for c in cuts] == sorted(c[0] for c in cuts):
+                bounds = [0] + [c[0] for c in cuts] + [len(last_paras)]
+                for j, h in enumerate([last_n] + [h for h, _ in seams]):
+                    homilies.append((last_code, h, last_paras[bounds[j] : bounds[j + 1]]))
+            else:
+                report.append(f"{WORKS[code]} {last_n}: a seam was not found exactly once; {last_n}-{n - 1} left out")
+        elif gap and homilies:
             last_code, last_n, last_paras = homilies.pop()
             parts, cur = [], []
             for p in last_paras:
@@ -216,6 +247,11 @@ def parse_volume(text: str, vol: str, report: list) -> list:
                 num = int(m.group(1))
                 if num == section:
                     p = p[m.end():]  # the same number printed again: same section
+                elif num < section and _next_section(paras, p) == section + 1:
+                    # A misprint: the run goes on (7, [5.], 8), so this is still
+                    # section 7, and is cited where it stands.
+                    report.append(f"{WORKS[code]} {n}: section number {num} misprinted after {section}; cited as {section}")
+                    p = p[m.end():]
                 elif num < section:
                     # Numbering ran backward: another homily is hidden here.
                     report.append(f"{WORKS[code]} {n}: section {num} after {section}; left out")

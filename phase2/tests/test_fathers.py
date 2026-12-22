@@ -253,3 +253,78 @@ def test_supplied_words_keep_their_brackets():
     assert c.ok and c.text == "to them [the brethren]"
     c = quotecheck.check_quote(lib, ["CHR-ACT 3:0.7"], "brethren ... cannot hate you")
     assert c.ok and c.text == "[brethren] … cannot hate you"
+
+
+SEAMED = f"""
+   Homily LII.
+
+   Matt. XV. 21, 22.
+
+   The fifty-second homily, its first paragraph.
+
+   And its last paragraph, which has no doxology.
+
+   Both above, when going to do this miracle, He first healed them, and so on.
+
+   2. A second section of the fifty-third.
+
+   Wherefore hath he mentioned the founder of the city? The fifty-fourth begins.
+
+   2. Its second section, ending with glory, world without end. Amen.
+{RULE}
+
+   Homily LV.
+
+   Matt. XVI. 24.
+
+   The fifty-fifth homily.
+{RULE}
+
+                                    Indexes
+"""
+
+
+def test_hand_placed_seams_split_a_hidden_homily():
+    report = []
+    ps = parse_volume(SEAMED.replace("Homily LII.", "Homily I.\n\n   Matt. I. 1.\n\n   One.\n" + RULE + "\n\n   Homily LII.", 1), "npnf110", report)
+    got = {(p.chapter, p.text.split(" ")[0]) for p in ps}
+    assert (53, "Both") in got and (54, "Wherefore") in got and (55, "The") in got
+    assert [p.ref for p in ps if p.chapter == 54] == [
+        "St John Chrysostom, Homilies on Matthew 54.1", "St John Chrysostom, Homilies on Matthew 54.2"]
+
+
+def test_a_seam_not_found_leaves_the_homilies_out():
+    report = []
+    vol = SEAMED.replace("Wherefore hath he mentioned", "Why did he mention")
+    vol = vol.replace("Homily LII.", "Homily I.\n\n   Matt. I. 1.\n\n   One.\n" + RULE + "\n\n   Homily LII.", 1)
+    ps = parse_volume(vol, "npnf110", report)
+    assert not any(p.chapter in (52, 53, 54) for p in ps)
+    assert any("seam" in r for r in report)
+
+
+MISPRINT = f"""
+   Homily I.
+
+   1 Cor. i. 1.
+
+   First section.
+
+   [2.] Second.
+
+   [3.] Third.
+
+   [2.] A misprinted number: the run goes on to four.
+
+   [4.] Fourth.
+{RULE}
+
+                                    Indexes
+"""
+
+
+def test_a_misprinted_section_is_cited_where_it_stands():
+    report = []
+    ps = parse_volume(MISPRINT.replace("Homily I.", "Homily I.", 1), "npnf112", report)
+    p = next(p for p in ps if p.text.startswith("A misprinted"))
+    assert p.ref == "St John Chrysostom, Homilies on 1 Corinthians 1.3"
+    assert any("misprinted" in r for r in report)
