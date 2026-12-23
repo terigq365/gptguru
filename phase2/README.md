@@ -6,6 +6,98 @@ It is a tool for study, not a guru. Guidance belongs to the Church and to a spir
 
 Phase I (the files at the root of this repository, and the July 2024 post *AI Alignment Project | Phase I of GuruGPT*) is left exactly as it was. Phase II lives entirely in this folder.
 
+## Where it stands
+
+**Not ready for public use yet.** The library is built and checked, and the code passes its tests. The model's own answers have not been tested.
+
+| Part | State |
+| --- | --- |
+| The library's texts | Built, and checked against the source files as described in each section below |
+| The gate, the search and the quote check | Pass the 108 automated tests, which use a fake model |
+| The chat page | Agrees with the Python on all 3,327 comparison cases |
+| Real answers from Claude | **Not tested yet:** the red-team questions have not been run |
+| Review by a priest | **Not done yet** |
+
+## What is in the library
+
+| Kind | Texts | Size |
+| --- | --- | --- |
+| Holy Scripture | Brenton's Septuagint and the King James New Testament | 36,572 verses |
+| The Church's definitions | The Creed and the dogmatic definitions of the Seven Ecumenical Councils | 52 passages |
+| St John Chrysostom | Homilies on the New Testament (473 of 477) | 14,268 passages |
+| St Athanasius the Great | *On the Incarnation* | 288 passages |
+| St Basil the Great | *On the Holy Spirit* | 109 passages |
+| St Gregory the Theologian | The five Theological Orations (27–31), without 29.18 | 128 passages |
+
+All are older English translations in the public domain, and none was made by the Orthodox Church.
+
+## Contents
+
+- **Use it:** [An example](#an-example) · [Setup](#setup) · [The chat page](#the-chat-page)
+- **How it works:** [How it answers](#how-it-answers) · [What is in this folder](#what-is-in-this-folder)
+- **The texts:** [The canon and the texts](#the-canon-and-the-texts) · [The Creed and the Councils](#the-creed-and-the-councils) · [St John Chrysostom](#the-fathers-st-john-chrysostom) · [St Athanasius, St Basil and St Gregory](#st-athanasius-st-basil-and-st-gregory-the-theologian)
+- **How it is checked:** [Red team](#red-team) · [Tests](#tests) · [Limits](#limits)
+
+## An example
+
+Searching uses no AI. This is part of what `search "pray without ceasing"` prints, shortened to the first result from Scripture and the first from the Fathers:
+
+```
+1 Thessalonians 5:17: Pray without ceasing.
+
+From the Fathers:
+St John Chrysostom, Homilies on 1 Thessalonians 10: Ver. 17, 18. "Pray without ceasing; In every thing giving thanks: for this is the will of God."
+```
+
+## Setup
+
+```bash
+cd phase2
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python -m orthodox_companion build-library     # Scripture
+.venv/bin/python -m orthodox_companion build-councils    # the Creed and the Councils
+.venv/bin/python -m orthodox_companion build-fathers     # St John Chrysostom
+.venv/bin/python -m orthodox_companion build-classics    # St Athanasius, St Basil, St Gregory
+```
+
+Run all four. Each downloads its texts from eBible.org or ccel.org and builds its part of the library on your machine. Without `build-library` nothing runs; if one of the others is missing, the companion still runs, without those texts and without a warning. It was last tested with Python 3.12.
+
+Searching the library is free and needs no account:
+
+```bash
+.venv/bin/python -m orthodox_companion search "pray without ceasing"
+```
+
+Asking questions calls the Claude API. Sign in once with Anthropic's CLI (a Claude Console account, separate from claude.ai; usage is billed to that Console organization), or set `ANTHROPIC_API_KEY`:
+
+```bash
+brew install anthropics/tap/ant
+ant auth login
+```
+
+Then:
+
+```bash
+.venv/bin/python -m orthodox_companion ask "What does Psalm 50 teach about repentance?"
+```
+
+## The chat page
+
+[web/](web/) is the same companion as a page in Claude: type or speak a question, hear the answer read aloud, or look verses up with no AI at all. It asks Claude on the viewer's own Claude account, and the page checks every quotation itself before showing it, with the same rules as the Python (`web/core.js`). The Councils' definitions and Chrysostom load after Scripture, so questions can start at once. To build its library files:
+
+```bash
+.venv/bin/python -c "import json; from orthodox_companion import library; open('web/library.json','w').write('[\n'+',\n'.join(json.dumps([p.id,p.text],ensure_ascii=False) for p in library.load())+'\n]\n')"
+.venv/bin/python -c "import json; from orthodox_companion import classics, fathers; json.dump(fathers.web_rows(fathers.load() + classics.load()), open('web/fathers.json','w'), ensure_ascii=False, separators=(',',':'))"
+.venv/bin/python -c "import json; from orthodox_companion import councils; json.dump(councils.web_rows(councils.load()), open('web/councils.json','w'), ensure_ascii=False, separators=(',',':'))"
+```
+
+To check that the page and the Python agree (search, references, the gate and the quote check, for Scripture, the Fathers and the Councils, about 3,300 cases):
+
+```bash
+.venv/bin/python tests/parity_cases.py > /tmp/cases.json && node tests/parity.js /tmp/cases.json
+```
+
 ## How it answers
 
 ```
@@ -21,6 +113,16 @@ question -> pastoral gate -> search the library -> model drafts with quotes
 A quotation must come from one place: Scripture, a homily and a council's definition are never joined in one quote, and every passage id it cites must exist.
 
 What this guarantees: every quotation the companion shows matches the library word for word, at the reference given. What it does not guarantee: that the model's own prose (its explanation, or what it says about how a Father reads a passage) is correct. That is what the red-team set and a priest's review are for.
+
+## What is in this folder
+
+| Path | What it does |
+| --- | --- |
+| [orthodox_companion/](orthodox_companion/) | The companion: building the library, search, the pastoral gate, the rules for the model and the quote check |
+| [web/](web/) | The chat page |
+| [redteam/questions.json](redteam/questions.json) | The hard questions |
+| [tests/](tests/) | The automated tests, and the comparison between the page and the Python |
+| `data/` | The library, once built (not stored in this repository) |
 
 ## The canon and the texts
 
@@ -131,34 +233,6 @@ To build:
 .venv/bin/python -m orthodox_companion build-classics DIR      # or reads them from DIR
 ```
 
-## Setup
-
-```bash
-cd phase2
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-.venv/bin/python -m orthodox_companion build-library
-```
-
-Searching the library is free and needs no account:
-
-```bash
-.venv/bin/python -m orthodox_companion search "pray without ceasing"
-```
-
-Asking questions calls the Claude API. Sign in once with Anthropic's CLI (a Claude Console account, separate from claude.ai; usage is billed to that Console organization), or set `ANTHROPIC_API_KEY`:
-
-```bash
-brew install anthropics/tap/ant
-ant auth login
-```
-
-Then:
-
-```bash
-.venv/bin/python -m orthodox_companion ask "What does Psalm 50 teach about repentance?"
-```
-
 ## Red team
 
 ```bash
@@ -174,22 +248,6 @@ This runs the fifteen questions in [redteam/questions.json](redteam/questions.js
 ```
 
 They need no network and no API key. The model is replaced by a fake, so the tests cover the gate, the search, the Psalm map, the Fathers' and the Councils' parsers and the quote check (including made-up Chrysostom sayings and a Creed with the Filioque added, which must be caught), not the model's answers.
-
-## The chat page
-
-[web/](web/) is the same companion as a page in Claude: type or speak a question, hear the answer read aloud, or look verses up with no AI at all. It asks Claude on the viewer's own Claude account, and the page checks every quotation itself before showing it, with the same rules as the Python (`web/core.js`). The Councils' definitions and Chrysostom load after Scripture, so questions can start at once. To build its library files:
-
-```bash
-.venv/bin/python -c "import json; from orthodox_companion import library; open('web/library.json','w').write('[\n'+',\n'.join(json.dumps([p.id,p.text],ensure_ascii=False) for p in library.load())+'\n]\n')"
-.venv/bin/python -c "import json; from orthodox_companion import classics, fathers; json.dump(fathers.web_rows(fathers.load() + classics.load()), open('web/fathers.json','w'), ensure_ascii=False, separators=(',',':'))"
-.venv/bin/python -c "import json; from orthodox_companion import councils; json.dump(councils.web_rows(councils.load()), open('web/councils.json','w'), ensure_ascii=False, separators=(',',':'))"
-```
-
-To check that the page and the Python agree (search, references, the gate and the quote check, for Scripture, the Fathers and the Councils, about 3,300 cases):
-
-```bash
-.venv/bin/python tests/parity_cases.py > /tmp/cases.json && node tests/parity.js /tmp/cases.json
-```
 
 ## Limits
 
