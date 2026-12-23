@@ -118,6 +118,8 @@ def check_quote(index, passage_ids: list, text: str) -> Checked:
     first, last = found[0], found[-1]
     if len(found) == 1 or first.ref == last.ref:
         ref = first.ref
+    elif hasattr(first, "section") and first.chapter == last.chapter and not (first.section and last.section):
+        ref = first.ref if not first.section else last.ref  # one end has no certain section: the homily alone
     elif hasattr(first, "section"):  # a Father: homily (and section) run
         ref = f"{first.ref}–{last.ref.rsplit(' ', 1)[1]}"
     elif first.chapter == last.chapter:

@@ -96,6 +96,12 @@ if fps:
     ]:
         c = quotecheck.check_quote(lib, ids, text)
         cases["fathers"]["quotes"].append({"ids": ids, "text": text, "ok": c.ok, "ref": c.ref, "shown": c.text})
+    # Runs that touch a passage with no certain section, from either end.
+    for a, b in zip(fps, fps[1:]):
+        if (a.book, a.chapter) == (b.book, b.chapter) and bool(a.section) != bool(b.section):
+            t = " ".join(a.text.split()[-4:] + b.text.split()[:4])
+            c = quotecheck.check_quote(lib, [a.id, b.id], t)
+            cases["fathers"]["quotes"].append({"ids": [a.id, b.id], "text": t, "ok": c.ok, "ref": c.ref, "shown": c.text})
     for p in [p for p in fps if "[" in p.text][:: 25][:40]:
         w = p.text.split()
         k = next(i for i, x in enumerate(w) if "[" in x)

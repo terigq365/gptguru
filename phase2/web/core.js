@@ -66,7 +66,7 @@
         var section = +m[3].split(".")[0];
         return {
           id: id, book: book, chapter: +m[2], verse: m[3], section: section, text: text, father: true,
-          // Section 0: the homily prints no section numbers, so cite the homily.
+          // Section 0: no certain section number here, so cite the homily.
           ref: ((meta.authors && meta.authors[book]) || meta.father) + ", " + meta.works[book] + " " + m[2] + (section ? "." + section : ""),
           source: meta.source,
         };
@@ -273,6 +273,8 @@
           return { ref: ids.join(", "), text: text, ok: false, reason: "the cited passages are not one continuous run" };
       var first = found[0], last = found[found.length - 1], ref;
       if (found.length === 1 || first.ref === last.ref) ref = first.ref;
+      else if (first.father && first.chapter === last.chapter && !(first.section && last.section))
+        ref = first.section ? last.ref : first.ref; // one end has no certain section: the homily alone
       else if (first.father || first.council) ref = first.ref + "\u2013" + last.ref.split(" ").pop();
       else if (first.chapter === last.chapter) ref = first.ref + "\u2013" + last.verse;
       else ref = first.ref + "\u2013" + last.chapter + ":" + last.verse;

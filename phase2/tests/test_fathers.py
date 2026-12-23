@@ -307,24 +307,37 @@ MISPRINT = f"""
 
    1 Cor. i. 1.
 
-   First section.
+   The first section here.
 
-   [2.] Second.
+   [2.] The second section here.
 
-   [3.] Third.
+   [3.] The third section here.
 
    [2.] A misprinted number: the run goes on to four.
 
-   [4.] Fourth.
+   [4.] The fourth section here.
 {RULE}
 
                                     Indexes
 """
 
 
-def test_a_misprinted_section_is_cited_where_it_stands():
+def test_a_misprinted_section_is_cited_by_homily_alone():
     report = []
     ps = parse_volume(MISPRINT.replace("Homily I.", "Homily I.", 1), "npnf112", report)
     p = next(p for p in ps if p.text.startswith("A misprinted"))
-    assert p.ref == "St John Chrysostom, Homilies on 1 Corinthians 1.3"
+    assert p.ref == "St John Chrysostom, Homilies on 1 Corinthians 1"
     assert any("misprinted" in r for r in report)
+    assert [q.verse for q in ps] == ["1.1", "2.1", "3.1", "0.1", "4.1"]
+
+
+def test_a_skipped_number_is_never_guessed():
+    report = []
+    ps = parse_volume(MISPRINT.replace("   [2.] A misprinted number: the run goes on to four.\n\n", "").replace("[4.]", "[5.]"), "npnf112", report)
+    assert [(q.verse, q.text) for q in ps] == [("1.1", "The first section here."), ("2.1", "The second section here."), ("0.1", "The third section here."), ("5.1", "The fourth section here.")]
+    assert any("runs on to 5" in r for r in report)
+    lib = search.Library(search.Index([]), search.Index(ps))
+    # A run that touches it is cited by homily alone, from either end.
+    for ids, text in [(["CHR-1CO 1:2.1", "CHR-1CO 1:0.1"], "second section here. The third"), (["CHR-1CO 1:0.1", "CHR-1CO 1:5.1"], "third section here. The fourth")]:
+        c = quotecheck.check_quote(lib, ids, text)
+        assert c.ok and c.ref == "St John Chrysostom, Homilies on 1 Corinthians 1"

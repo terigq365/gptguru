@@ -86,7 +86,8 @@ class FatherPassage:
 
     @property
     def ref(self) -> str:
-        # Section 0: this homily prints no section numbers, so cite the homily.
+        # Section 0: the edition prints no section number that is certain here
+        # (none in this homily, or one skipped or misprinted): cite the homily.
         where = f"{self.chapter}.{self.section}" if self.section else f"{self.chapter}"
         return f"{AUTHORS.get(self.book, FATHER)}, {WORKS[self.book]} {where}"
 
@@ -242,6 +243,7 @@ def parse_volume(text: str, vol: str, report: list) -> list:
     for code, n, paras in homilies:
         marked = any(_SECTION.match(p) for p in paras)
         section, count, kept, ok = (1 if marked else 0), 0, [], True
+        unsure, skipped = False, set()  # sections whose number is not certain
         for p in paras:
             if _LABEL.match(p) or p in ("Preface.", "Argument."):
                 continue
@@ -251,25 +253,35 @@ def parse_volume(text: str, vol: str, report: list) -> list:
                 if num == section:
                     p = p[m.end():]  # the same number printed again: same section
                 elif num < section and _next_section(paras, p) == section + 1:
-                    # A misprint: the run goes on (7, [5.], 8), so this is still
-                    # section 7, and is cited where it stands.
-                    report.append(f"{WORKS[code]} {n}: section number {num} misprinted after {section}; cited as {section}")
+                    # A misprint: the run goes on (7, [5.], 8). The words are
+                    # his, the number is not certain: cited by homily alone.
+                    report.append(f"{WORKS[code]} {n}: section number {num} misprinted after {section}; cited by homily alone")
                     p = p[m.end():]
+                    unsure = True
                 elif num < section:
                     # Numbering ran backward: another homily is hidden here.
                     report.append(f"{WORKS[code]} {n}: section {num} after {section}; left out")
                     ok = False
                     break
                 else:
-                    section, count = num, 0
+                    if num > section + 1:
+                        # A number is skipped (3, 5): the text of 4 stands
+                        # somewhere under 3, so neither can be told apart.
+                        report.append(f"{WORKS[code]} {n}: section {section} runs on to {num}; cited by homily alone")
+                        skipped.add(section)
+                    section, count, unsure = num, 0, False
                     p = p[m.end():]
             p = _strip_editors(p)
             if len(p.split()) < 3:
                 continue
             count += 1
-            kept.append(FatherPassage(f"{code} {n}:{section}.{count}", SOURCE, code, n, f"{section}.{count}", p))
-        if ok:
-            out += kept
+            kept.append((section, count, unsure, p))
+        loose = 0
+        for section, count, unsure, p in kept if ok else []:
+            if unsure or section in skipped:
+                loose += 1
+                section, count = 0, loose
+            out.append(FatherPassage(f"{code} {n}:{section}.{count}", SOURCE, code, n, f"{section}.{count}", p))
     return out
 
 
